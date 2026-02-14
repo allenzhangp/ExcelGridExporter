@@ -5,9 +5,13 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import java.io.File
 import java.util.UUID
 
+/**
+ * 企业基本信息，用于导出 Word 的抬头。
+ * 后续可在此扩展更多字段（如统一社会信用代码、地址、联系人等）。
+ */
 data class EnterpriseInfo(
-    val name: String,
-    val basicInfo: String,
+    val name: String = "",
+    val basicInfo: String = "",
 )
 
 data class ExcelTemplateDocument(
