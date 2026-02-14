@@ -36,6 +36,17 @@ data class EnterpriseInfo(
     val equipmentList: List<EquipmentRow> = emptyList(),
 )
 
+/** Word 模版中的一条批注，用于「模版批注」Tab 展示 */
+data class TemplateComment(
+    val id: String,
+    val author: String,
+    /** 批注框内的文字（批注气泡里的内容） */
+    val text: String,
+    val date: String?,
+    /** 批注在文档中选中的正文（commentRangeStart 到 commentRangeEnd 之间的文字） */
+    val selectedDocumentText: String = "",
+)
+
 data class ExcelTemplateDocument(
     val sourceFile: File,
     val sheets: List<ExcelTemplateSheet>,

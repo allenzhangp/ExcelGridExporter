@@ -63,7 +63,9 @@ import com.zhangping.excelgridexporter.template.EditableTemplateSheet
 import com.zhangping.excelgridexporter.template.EnterpriseInfo
 import com.zhangping.excelgridexporter.template.EquipmentRow
 import com.zhangping.excelgridexporter.template.ExcelTemplateReader
+import com.zhangping.excelgridexporter.template.TemplateComment
 import com.zhangping.excelgridexporter.template.WordExporter
+import com.zhangping.excelgridexporter.template.WordTemplateReader
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -89,12 +91,18 @@ fun main() = application {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun App() {
-    var tabIndex by remember { mutableStateOf(0) } // 0: Excel信息  1: 企业基本信息
+    var tabIndex by remember { mutableStateOf(0) } // 0: Excel信息  1: 企业基本信息  2: 模版批注
 
     var dialogMessage by remember { mutableStateOf<String?>(null) }
 
+    // 导入的模版 Word 批注（用于「模版批注」Tab）
+    var templateComments by remember { mutableStateOf<List<TemplateComment>>(emptyList()) }
+    var templateDocPath by remember { mutableStateOf<String?>(null) }
+    var isImportingTemplate by remember { mutableStateOf(false) }
+
     // 企业基本信息（单一对象便于扩展）
     var enterpriseInfo by remember { mutableStateOf(EnterpriseInfo()) }
+    var wordTemplatePath by remember { mutableStateOf<String?>(null) }
 
     // Excel 导入与展示（导出 Word 依赖这里的导入结果）
     var importedDoc by remember { mutableStateOf<EditableTemplateDocument?>(null) }
@@ -110,7 +118,8 @@ private fun App() {
                 Text(
                     when (tabIndex) {
                         0 -> Strings.topBarTitleExcel
-                        else -> Strings.topBarTitleEnterprise
+                        1 -> Strings.topBarTitleEnterprise
+                        else -> Strings.tabTemplateComments
                     },
                 )
             },
@@ -122,6 +131,30 @@ private fun App() {
                     modifier = Modifier.padding(end = 8.dp),
                 ) {
                     Text(Strings.btnClearData)
+                }
+
+                Button(
+                    onClick = {
+                        val input = pickWordTemplateFile() ?: return@Button
+                        isImportingTemplate = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching { WordTemplateReader.readComments(input) }
+                            }
+                            result.onSuccess { list ->
+                                templateComments = list
+                                templateDocPath = input.absolutePath
+                                dialogMessage = Strings.msgImportSuccess(input.absolutePath)
+                            }.onFailure { e ->
+                                dialogMessage = Strings.msgImportFailure(e.message ?: e::class.java.name)
+                            }
+                            isImportingTemplate = false
+                        }
+                    },
+                    enabled = !isImportingExcel && !isExportingWord,
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
+                    Text(if (isImportingTemplate) Strings.btnImporting else Strings.btnImportWordTemplate)
                 }
 
                 Button(
@@ -210,6 +243,11 @@ private fun App() {
                 onClick = { tabIndex = 1 },
                 text = { Text(Strings.tabEnterprise) },
             )
+            Tab(
+                selected = tabIndex == 2,
+                onClick = { tabIndex = 2 },
+                text = { Text(Strings.tabTemplateComments) },
+            )
         }
 
         when (tabIndex) {
@@ -220,11 +258,18 @@ private fun App() {
                     onSelectSheet = { selectedSheetIndex = it },
                 )
             }
-
-            else -> {
+            1 -> {
                 EnterpriseInfoContent(
                     enterpriseInfo = enterpriseInfo,
                     onEnterpriseInfoChange = { enterpriseInfo = it },
+                    wordTemplatePath = wordTemplatePath,
+                    onWordTemplatePathChange = { wordTemplatePath = it },
+                )
+            }
+            else -> {
+                TemplateCommentsContent(
+                    comments = templateComments,
+                    sourcePath = templateDocPath,
                 )
             }
         }
@@ -238,7 +283,8 @@ private fun App() {
                 Text(
                     when (tabIndex) {
                         0 -> Strings.dialogConfirmClearExcel
-                        else -> Strings.dialogConfirmClearEnterprise
+                        1 -> Strings.dialogConfirmClearEnterprise
+                        else -> Strings.dialogConfirmClearTemplateComments
                     },
                 )
             },
@@ -251,9 +297,15 @@ private fun App() {
                                 selectedSheetIndex = 0
                                 dialogMessage = Strings.msgClearedExcel
                             }
-                            else -> {
+                            1 -> {
                                 enterpriseInfo = EnterpriseInfo()
+                                wordTemplatePath = null
                                 dialogMessage = Strings.msgClearedEnterprise
+                            }
+                            else -> {
+                                templateComments = emptyList()
+                                templateDocPath = null
+                                dialogMessage = Strings.msgClearedTemplateComments
                             }
                         }
                         showClearConfirmDialog = false
@@ -288,6 +340,8 @@ private fun App() {
 private fun EnterpriseInfoContent(
     enterpriseInfo: EnterpriseInfo,
     onEnterpriseInfoChange: (EnterpriseInfo) -> Unit,
+    wordTemplatePath: String?,
+    onWordTemplatePathChange: (String?) -> Unit,
 ) {
     val scrollState = rememberScrollState()
     Column(
@@ -383,6 +437,33 @@ private fun EnterpriseInfoContent(
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
+                Strings.enterpriseLabelWordTemplate,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(onClick = {
+                    pickWordTemplateFile()?.let { file -> onWordTemplatePathChange(file.absolutePath) }
+                }) {
+                    Text(Strings.fileChooserOpenWordTemplate)
+                }
+                Text(
+                    text = wordTemplatePath.takeIf { !it.isNullOrBlank() } ?: Strings.enterpriseWordTemplateNone,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (wordTemplatePath.isNullOrBlank())
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    else
+                        MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
                 Strings.enterpriseLabelProcessFlowImage,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -437,6 +518,106 @@ private fun EnterpriseInfoContent(
                 equipmentList = enterpriseInfo.equipmentList,
                 onEquipmentListChange = { onEnterpriseInfoChange(enterpriseInfo.copy(equipmentList = it)) },
             )
+        }
+    }
+}
+
+@Composable
+private fun TemplateCommentsContent(
+    comments: List<TemplateComment>,
+    sourcePath: String?,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            Strings.templateCommentsEmptyHint,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!sourcePath.isNullOrBlank()) {
+            Text(
+                "${Strings.templateCommentsSource}$sourcePath",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        if (comments.isEmpty()) {
+            Text(
+                "（暂无批注，或请先导入模版 Word）",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            )
+        } else {
+            val grouped = comments.groupBy { it.selectedDocumentText.trim().ifBlank { "（无内容）" } }
+            HorizontalDivider()
+            Text(
+                "共 ${comments.size} 条批注，去重后 ${grouped.size} 条",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            grouped.forEach { (text, list) ->
+                val first = list.first()
+                val count = list.size
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            "${Strings.templateCommentsColumnAuthor}：${first.author.ifBlank { "—" }}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (count > 1) {
+                                Text(
+                                    Strings.templateCommentsDuplicateCount(count),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            first.date?.let { date ->
+                                Text(
+                                    "${Strings.templateCommentsColumnDate}：$date",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        Strings.templateCommentsColumnCommentBody,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = first.text.ifBlank { "（无内容）" },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        Strings.templateCommentsColumnContent,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = text.ifBlank { "（无内容）" },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    HorizontalDivider()
+                }
+            }
         }
     }
 }
@@ -873,6 +1054,16 @@ private fun pickImageFile(): File? {
     val chooser = JFileChooser().apply {
         dialogTitle = Strings.fileChooserOpenImage
         fileFilter = FileNameExtensionFilter(Strings.fileChooserImageFilterDesc, "png", "jpg", "jpeg", "gif", "bmp")
+    }
+    val result = chooser.showOpenDialog(null)
+    if (result != JFileChooser.APPROVE_OPTION) return null
+    return chooser.selectedFile
+}
+
+private fun pickWordTemplateFile(): File? {
+    val chooser = JFileChooser().apply {
+        dialogTitle = Strings.fileChooserOpenWordTemplate
+        fileFilter = FileNameExtensionFilter(Strings.fileChooserWordTemplateFilterDesc, "docx")
     }
     val result = chooser.showOpenDialog(null)
     if (result != JFileChooser.APPROVE_OPTION) return null

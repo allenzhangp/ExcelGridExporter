@@ -27,8 +27,10 @@ object Strings {
     const val dialogTitleConfirmClear = "确认清空"
     const val dialogConfirmClearExcel = "确定要清空当前已导入的 Excel 信息吗？"
     const val dialogConfirmClearEnterprise = "确定要清空所有企业信息（公司名称、企业简介、产品信息、工艺流程图、设备清单等）吗？"
+    const val dialogConfirmClearTemplateComments = "确定要清空已导入的模版批注吗？"
     const val msgClearedExcel = "已清空：Excel信息"
     const val msgClearedEnterprise = "已清空：企业基本信息"
+    const val msgClearedTemplateComments = "已清空：模版批注"
 
     fun msgImportSuccess(path: String) = "导入成功：\n$path"
     fun msgImportFailure(error: String) = "导入失败：$error"
@@ -40,6 +42,19 @@ object Strings {
     // ---------- Tab 标签 ----------
     const val tabExcel = "Excel信息"
     const val tabEnterprise = "企业基本信息"
+    const val tabTemplateComments = "模版批注"
+
+    const val btnImportWordTemplate = "导入模版Word(待批准)"
+    const val templateCommentsEmptyHint = "请点击顶部「导入模版Word(待批准)”选择 .docx 模版，将显示该文档中的全部批注。"
+    const val templateCommentsSource = "模版文件："
+    const val templateCommentsColumnAuthor = "作者"
+    /** 批注框里的文字 */
+    const val templateCommentsColumnCommentBody = "批注内容"
+    /** 批注在文档中锚定的内容（文字、图片、表格等） */
+    const val templateCommentsColumnContent = "锚定内容"
+    const val templateCommentsColumnDate = "日期"
+    /** 去重后显示重复条数，如「重复 3 条」 */
+    fun templateCommentsDuplicateCount(count: Int) = "重复 $count 条"
 
     // ---------- 企业基本信息页 ----------
     const val enterpriseHint = "用于导出 Word 的抬头信息（会与已导入的 Excel 数据一起导出）。"
@@ -86,6 +101,10 @@ object Strings {
     const val fileChooserWordFilterDesc = "Word (*.docx)"
     const val fileChooserOpenImage = "选择工艺流程图"
     const val fileChooserImageFilterDesc = "图片 (*.png, *.jpg, *.jpeg, *.gif, *.bmp)"
+    const val fileChooserOpenWordTemplate = "选择模版 Word"
+    const val fileChooserWordTemplateFilterDesc = "Word 模版 (*.docx)"
+    const val enterpriseLabelWordTemplate = "Word 模版（可选）"
+    const val enterpriseWordTemplateNone = "未选择模版（导出时从零生成）"
 
     /** 导出 Word 默认文件名前缀，后缀为时间戳 + .docx */
     fun defaultWordFileName(timestamp: String) = "export_$timestamp.docx"
