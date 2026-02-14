@@ -18,7 +18,7 @@ data class ColumnDef(
  * 列名来自你提供的截图（Excel 表头）。
  */
 val COLUMNS: List<ColumnDef> = listOf(
-    ColumnDef(key = "query_params", title = "query_params", width = 220.dp),
+    ColumnDef(key = "序号", title = "query_params", width = 220.dp),
     ColumnDef(key = "request_body", title = "request_body", width = 240.dp),
     ColumnDef(key = "devicename", title = "devicename", width = 140.dp),
     ColumnDef(key = "version", title = "version", width = 110.dp),

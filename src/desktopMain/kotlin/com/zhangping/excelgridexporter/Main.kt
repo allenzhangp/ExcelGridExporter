@@ -1,6 +1,7 @@
 package com.zhangping.excelgridexporter
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,15 +17,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +46,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import com.zhangping.excelgridexporter.template.EditableTemplateDocument
+import com.zhangping.excelgridexporter.template.EditableTemplateSheet
+import com.zhangping.excelgridexporter.template.EnterpriseInfo
+import com.zhangping.excelgridexporter.template.ExcelTemplateReader
+import com.zhangping.excelgridexporter.template.WordExporter
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -67,98 +74,133 @@ fun main() = application {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun App() {
-    val rows = remember { mutableStateListOf<RowModel>() }
-    val horizontalScrollState = rememberScrollState()
+    var tabIndex by remember { mutableStateOf(0) } // 0: Excel信息  1: 企业基本信息
 
     var dialogMessage by remember { mutableStateOf<String?>(null) }
-    var isExporting by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        if (rows.isEmpty()) rows.add(RowModel())
-    }
+    // 企业基本信息
+    var enterpriseName by remember { mutableStateOf("") }
+    var enterpriseBasicInfo by remember { mutableStateOf("") }
+
+    // Excel 导入与展示（导出 Word 依赖这里的导入结果）
+    var importedDoc by remember { mutableStateOf<EditableTemplateDocument?>(null) }
+    var selectedSheetIndex by remember { mutableStateOf(0) }
+    var isImportingExcel by remember { mutableStateOf(false) }
+    var isExportingWord by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("表格编辑 → 导出 Excel") },
+            title = {
+                Text(
+                    when (tabIndex) {
+                        0 -> "Excel信息（导入并校验）"
+                        else -> "企业基本信息"
+                    },
+                )
+            },
             scrollBehavior = androidx.compose.material3.TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState()),
             actions = {
                 Button(
-                    onClick = { rows.add(RowModel()) },
-                    enabled = !isExporting,
+                    onClick = {
+                        val input = pickInputXlsxFile() ?: return@Button
+                        isImportingExcel = true
+                        thread(name = "excel-import") {
+                            runCatching {
+                                val parsed = ExcelTemplateReader.readXlsx(input)
+                                EditableTemplateDocument(
+                                    sourceFile = parsed.sourceFile,
+                                    sheets = parsed.sheets,
+                                )
+                            }.onSuccess { doc ->
+                                importedDoc = doc
+                                selectedSheetIndex = 0
+                                dialogMessage = "导入成功：\n${input.absolutePath}"
+                            }.onFailure { e ->
+                                dialogMessage = "导入失败：${e.message ?: e::class.java.name}"
+                            }
+                            isImportingExcel = false
+                        }
+                    },
+                    enabled = !isImportingExcel && !isExportingWord,
                     modifier = Modifier.padding(end = 8.dp),
                 ) {
-                    Text("新增行")
+                    Text(if (isImportingExcel) "导入中…" else "导入Excel")
                 }
 
                 Button(
                     onClick = {
-                        val out = pickOutputXlsxFile(defaultName = defaultFileName())
-                        if (out == null) return@Button
+                        val doc = importedDoc
+                        if (doc == null || doc.sheets.isEmpty()) {
+                            dialogMessage = "请先导入一个包含数据的 Excel。"
+                            return@Button
+                        }
+                        if (enterpriseName.isBlank() || enterpriseBasicInfo.isBlank()) {
+                            dialogMessage = "企业基本信息未填写完整：\n- 企业名称、企业基本信息都需要填写。"
+                            return@Button
+                        }
 
-                        isExporting = true
-                        thread(name = "excel-export") {
+                        val out = pickOutputDocxFile(defaultName = defaultWordName()) ?: return@Button
+                        val assetsDir = File(out.parentFile, out.nameWithoutExtension + "_assets")
+
+                        isExportingWord = true
+                        thread(name = "word-export") {
                             runCatching {
-                                ExcelExporter.exportXlsx(
-                                    columns = COLUMNS,
-                                    rows = rows.toList(),
+                                WordExporter.exportDocx(
+                                    document = doc,
+                                    enterpriseInfo = EnterpriseInfo(
+                                        name = enterpriseName,
+                                        basicInfo = enterpriseBasicInfo,
+                                    ),
                                     outputFile = out,
+                                    assetsDir = assetsDir,
                                 )
                             }.onSuccess {
-                                dialogMessage = "导出成功：\n${out.absolutePath}"
+                                dialogMessage = "导出成功：\n${out.absolutePath}\n图片已保存到：\n${assetsDir.absolutePath}"
                             }.onFailure { e ->
                                 dialogMessage = "导出失败：${e.message ?: e::class.java.name}"
                             }
-                            isExporting = false
+                            isExportingWord = false
                         }
                     },
-                    enabled = !isExporting,
+                    enabled = importedDoc != null && !isImportingExcel && !isExportingWord,
                     modifier = Modifier.padding(end = 12.dp),
                 ) {
-                    Text(if (isExporting) "导出中…" else "一键导出 Excel")
+                    Text(if (isExportingWord) "导出中…" else "导出Word")
                 }
             },
         )
 
         Divider()
 
-        // 表头 + 表体：固定列名，横向可滚动
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(12.dp),
-        ) {
-            HeaderRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(horizontalScrollState),
+        TabRow(selectedTabIndex = tabIndex) {
+            Tab(
+                selected = tabIndex == 0,
+                onClick = { tabIndex = 0 },
+                text = { Text("Excel信息") },
             )
+            Tab(
+                selected = tabIndex == 1,
+                onClick = { tabIndex = 1 },
+                text = { Text("企业基本信息") },
+            )
+        }
 
-            Spacer(Modifier.height(8.dp))
+        when (tabIndex) {
+            0 -> {
+                ExcelInfoContent(
+                    document = importedDoc,
+                    selectedSheetIndex = selectedSheetIndex,
+                    onSelectSheet = { selectedSheetIndex = it },
+                )
+            }
 
-            Box(Modifier.fillMaxSize()) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(
-                        items = rows,
-                        key = { it.id },
-                    ) { row ->
-                        DataRow(
-                            row = row,
-                            onDelete = {
-                                if (rows.size <= 1) {
-                                    dialogMessage = "至少保留 1 行。"
-                                } else {
-                                    rows.remove(row)
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(horizontalScrollState),
-                        )
-                    }
-                }
+            else -> {
+                EnterpriseInfoContent(
+                    enterpriseName = enterpriseName,
+                    onEnterpriseNameChange = { enterpriseName = it },
+                    enterpriseBasicInfo = enterpriseBasicInfo,
+                    onEnterpriseBasicInfoChange = { enterpriseBasicInfo = it },
+                )
             }
         }
     }
@@ -178,88 +220,213 @@ private fun App() {
 }
 
 @Composable
-private fun HeaderRow(
-    modifier: Modifier = Modifier,
+private fun EnterpriseInfoContent(
+    enterpriseName: String,
+    onEnterpriseNameChange: (String) -> Unit,
+    enterpriseBasicInfo: String,
+    onEnterpriseBasicInfoChange: (String) -> Unit,
 ) {
-    Row(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Spacer(Modifier.width(52.dp)) // 给“删除”按钮留位置
+        Text("用于导出 Word 的抬头信息（会与已导入的 Excel 数据一起导出）。", color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        COLUMNS.forEach { col ->
-            Box(
-                modifier = Modifier
-                    .width(col.width)
-                    .padding(horizontal = 6.dp),
-            ) {
-                Text(
-                    text = col.title,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        OutlinedTextField(
+            value = enterpriseName,
+            onValueChange = onEnterpriseNameChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("企业名称") },
+        )
+
+        OutlinedTextField(
+            value = enterpriseBasicInfo,
+            onValueChange = onEnterpriseBasicInfoChange,
+            modifier = Modifier.fillMaxWidth().height(220.dp),
+            singleLine = false,
+            label = { Text("企业基本信息") },
+        )
     }
 }
 
 @Composable
-private fun DataRow(
-    row: RowModel,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
+private fun ExcelInfoContent(
+    document: EditableTemplateDocument?,
+    selectedSheetIndex: Int,
+    onSelectSheet: (Int) -> Unit,
 ) {
-    Row(
-        modifier = modifier
-            .background(Color(0xFFF8F9FB))
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        IconButton(
-            onClick = onDelete,
-            modifier = Modifier
-                .padding(start = 8.dp, end = 8.dp)
-                .size(36.dp),
+    if (document == null) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            // 不引入额外图标依赖，使用简单字符
-            Text("删")
+            Text("点击右上角“导入Excel”开始。")
+        }
+        return
+    }
+
+    val sheet = document.sheets.getOrNull(selectedSheetIndex)
+    if (sheet == null) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("没有可用的 sheet。")
+        }
+        return
+    }
+
+    val horizontalScrollState = rememberScrollState()
+
+    Row(
+        modifier = Modifier.fillMaxSize().padding(12.dp),
+    ) {
+        // 左侧：sheet 列表
+        Column(
+            modifier = Modifier.width(240.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Text(
+                text = "Sheets（${document.sheets.size}）",
+                modifier = Modifier.padding(12.dp),
+                fontWeight = FontWeight.SemiBold,
+            )
+            Divider()
+            LazyColumn(Modifier.fillMaxSize()) {
+                itemsIndexed(items = document.sheets, key = { _, s -> s.name }) { idx, s ->
+                    val selected = idx == selectedSheetIndex
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectSheet(idx) }
+                            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = s.name,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
         }
 
-        COLUMNS.forEachIndexed { colIndex, col ->
-            OutlinedTextField(
-                value = row.values[colIndex],
-                onValueChange = { row.values[colIndex] = it },
-                modifier = Modifier
-                    .width(col.width)
-                    .padding(horizontal = 6.dp),
-                singleLine = true,
-                label = { Text(col.title) },
+        Spacer(Modifier.width(12.dp))
+
+        Column(Modifier.fillMaxSize()) {
+            Text(
+                text = "当前：${sheet.name}（列 ${sheet.columns.size}，行 ${sheet.rows.size}，图片 ${sheet.images.size}）",
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(8.dp))
+            Divider()
+            Spacer(Modifier.height(8.dp))
+
+            SheetTableEditor(
+                sheet = sheet,
+                horizontalScrollState = horizontalScrollState,
             )
         }
     }
 }
 
-private fun pickOutputXlsxFile(defaultName: String): File? {
+@Composable
+private fun SheetTableEditor(
+    sheet: EditableTemplateSheet,
+    horizontalScrollState: androidx.compose.foundation.ScrollState,
+) {
+    if (sheet.columns.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("（该 sheet 未解析到表格数据）")
+        }
+        return
+    }
+
+    // 可编辑表头
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(horizontalScrollState)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        sheet.columns.forEachIndexed { colIndex, _ ->
+            OutlinedTextField(
+                value = sheet.columns[colIndex],
+                onValueChange = { sheet.columns[colIndex] = it },
+                modifier = Modifier.width(180.dp).padding(horizontal = 6.dp),
+                singleLine = true,
+                label = { Text("列${colIndex + 1}") },
+            )
+        }
+    }
+
+    Spacer(Modifier.height(8.dp))
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(items = sheet.rows, key = { it.id }) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(horizontalScrollState)
+                        .background(Color(0xFFF8F9FB))
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    repeat(sheet.columns.size) { colIndex ->
+                        OutlinedTextField(
+                            value = row.values.getOrNull(colIndex).orEmpty(),
+                            onValueChange = { new ->
+                                row.ensureSize(sheet.columns.size)
+                                row.values[colIndex] = new
+                            },
+                            modifier = Modifier.width(180.dp).padding(horizontal = 6.dp),
+                            singleLine = true,
+                            label = { Text(sheet.columns[colIndex]) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun pickInputXlsxFile(): File? {
     val chooser = JFileChooser().apply {
-        dialogTitle = "导出为 Excel（.xlsx）"
+        dialogTitle = "选择 Excel（.xlsx）"
         fileFilter = FileNameExtensionFilter("Excel (*.xlsx)", "xlsx")
+    }
+    val result = chooser.showOpenDialog(null)
+    if (result != JFileChooser.APPROVE_OPTION) return null
+    val selected = chooser.selectedFile ?: return null
+    return selected
+}
+
+private fun pickOutputDocxFile(defaultName: String): File? {
+    val chooser = JFileChooser().apply {
+        dialogTitle = "导出为 Word（.docx）"
+        fileFilter = FileNameExtensionFilter("Word (*.docx)", "docx")
         selectedFile = File(defaultName)
     }
     val result = chooser.showSaveDialog(null)
     if (result != JFileChooser.APPROVE_OPTION) return null
 
     val selected = chooser.selectedFile ?: return null
-    return if (selected.name.endsWith(".xlsx", ignoreCase = true)) {
+    return if (selected.name.endsWith(".docx", ignoreCase = true)) {
         selected
     } else {
-        File(selected.parentFile, selected.name + ".xlsx")
+        File(selected.parentFile, selected.name + ".docx")
     }
 }
 
-private fun defaultFileName(): String {
+private fun defaultWordName(): String {
     val ts = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(LocalDateTime.now())
-    return "export_$ts.xlsx"
+    return "export_$ts.docx"
 }
 
