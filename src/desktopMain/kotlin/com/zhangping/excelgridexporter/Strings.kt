@@ -26,14 +26,14 @@ object Strings {
     const val dialogTitleHint = "提示"
     const val dialogTitleConfirmClear = "确认清空"
     const val dialogConfirmClearExcel = "确定要清空当前已导入的 Excel 信息吗？"
-    const val dialogConfirmClearEnterprise = "确定要清空企业名称和企业基本信息吗？"
+    const val dialogConfirmClearEnterprise = "确定要清空所有企业信息（公司名称、企业简介、产品信息、工艺流程图、设备清单等）吗？"
     const val msgClearedExcel = "已清空：Excel信息"
     const val msgClearedEnterprise = "已清空：企业基本信息"
 
     fun msgImportSuccess(path: String) = "导入成功：\n$path"
     fun msgImportFailure(error: String) = "导入失败：$error"
     const val msgExportNeedExcel = "请先导入一个包含数据的 Excel。"
-    const val msgExportNeedEnterprise = "企业基本信息未填写完整：\n- 企业名称、企业基本信息都需要填写。"
+    const val msgExportNeedEnterprise = "企业基本信息未填写完整：\n- 公司名称、企业简介都需要填写。"
     fun msgExportSuccess(path: String, assetsPath: String) = "导出成功：\n$path\n图片已保存到：\n$assetsPath"
     fun msgExportFailure(error: String) = "导出失败：$error"
 
@@ -43,8 +43,30 @@ object Strings {
 
     // ---------- 企业基本信息页 ----------
     const val enterpriseHint = "用于导出 Word 的抬头信息（会与已导入的 Excel 数据一起导出）。"
-    const val enterpriseLabelName = "企业名称"
-    const val enterpriseLabelBasicInfo = "企业基本信息"
+    const val enterpriseLabelCompanyName = "公司名称"
+    const val enterpriseLabelCompanyIntro = "企业简介"
+    const val enterpriseLabelProductName = "产品名称"
+    const val enterpriseLabelProductModel = "产品型号"
+    const val enterpriseLabelFunctionalUnit = "功能单元/产品单元"
+    const val enterpriseLabelSystemBoundary = "系统边界"
+    /** 系统边界下拉选项 */
+    val systemBoundaryOptions: List<String> = listOf("从摇篮到坟墓", "从摇篮到大门")
+    const val enterpriseLabelCarbonFootprintUnit = "碳足迹单位"
+    /** 碳足迹单位下拉选项 */
+    val carbonFootprintUnitOptions: List<String> = listOf("t(吨)", "kg(千克)", "g(克)")
+    const val enterpriseLabelLargestStage = "占比最大的阶段"
+    const val enterpriseLabelSecondLargestStage = "占比第二大的阶段"
+    const val enterpriseLabelProcessFlow = "工艺流程"
+    const val enterpriseLabelTimeBoundary = "时间边界"
+    const val enterpriseLabelProcessFlowImage = "工艺流程图"
+    const val enterpriseBtnSelectImage = "选择图片"
+    const val enterpriseLabelEquipmentList = "主要用能设备清单"
+    const val enterpriseEquipmentName = "设备名称"
+    const val enterpriseEquipmentModel = "设备型号"
+    const val enterpriseEquipmentQuantity = "数量"
+    const val enterpriseEquipmentPower = "功率"
+    const val enterpriseEquipmentUsageTime = "使用时间"
+    const val enterpriseBtnAddRow = "新增一行"
 
     // ---------- Excel 信息页 ----------
     const val excelInfoEmptyHint = "点击右上角“导入Excel”开始。"
@@ -62,6 +84,8 @@ object Strings {
     const val fileChooserExcelFilterDesc = "Excel (*.xlsx)"
     const val fileChooserSaveWord = "导出为 Word（.docx）"
     const val fileChooserWordFilterDesc = "Word (*.docx)"
+    const val fileChooserOpenImage = "选择工艺流程图"
+    const val fileChooserImageFilterDesc = "图片 (*.png, *.jpg, *.jpeg, *.gif, *.bmp)"
 
     /** 导出 Word 默认文件名前缀，后缀为时间戳 + .docx */
     fun defaultWordFileName(timestamp: String) = "export_$timestamp.docx"

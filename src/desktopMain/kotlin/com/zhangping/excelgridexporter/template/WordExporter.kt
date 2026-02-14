@@ -36,17 +36,67 @@ object WordExporter {
                 setText("企业基本信息")
             }
 
-            doc.createParagraph().createRun().apply {
-                isBold = true
-                setText("企业名称：")
-            }
-            doc.createParagraph().createRun().setText(enterpriseInfo.name.ifBlank { "（未填写）" })
+            appendLabeled(doc, "公司名称", enterpriseInfo.companyName)
+            appendLabeled(doc, "企业简介", enterpriseInfo.companyIntro)
+            appendLabeled(doc, "产品名称", enterpriseInfo.productName)
+            appendLabeled(doc, "产品型号", enterpriseInfo.productModel)
+            appendLabeled(doc, "功能单元/产品单元", enterpriseInfo.functionalUnit)
+            appendLabeled(doc, "系统边界", enterpriseInfo.systemBoundary)
+            appendLabeled(doc, "碳足迹单位", enterpriseInfo.carbonFootprintUnit)
+            appendLabeled(doc, "占比最大的阶段", enterpriseInfo.largestStage)
+            appendLabeled(doc, "占比第二大的阶段", enterpriseInfo.secondLargestStage)
+            appendLabeled(doc, "工艺流程", enterpriseInfo.processFlow)
+            appendLabeled(doc, "时间边界", enterpriseInfo.timeBoundary)
 
-            doc.createParagraph().createRun().apply {
-                isBold = true
-                setText("企业基本信息：")
+            if (enterpriseInfo.processFlowImagePath.isNotBlank()) {
+                val imageFile = File(enterpriseInfo.processFlowImagePath)
+                if (imageFile.exists()) {
+                    doc.createParagraph().createRun().apply {
+                        isBold = true
+                        setText("工艺流程图：")
+                    }
+                    val bytes = imageFile.readBytes()
+                    val ext = imageFile.extension.lowercase()
+                    val (w, h) = readImageSizeOrNull(bytes) ?: (800 to 600)
+                    val maxW = 600
+                    val scale = if (w > maxW) maxW.toDouble() / w else 1.0
+                    val ew = (w * scale).toInt().coerceAtLeast(1)
+                    val eh = (h * scale).toInt().coerceAtLeast(1)
+                    val picRun = doc.createParagraph().createRun()
+                    ByteArrayInputStream(bytes).use { input ->
+                        picRun.addPicture(
+                            input,
+                            pictureTypeOf(ext),
+                            imageFile.name,
+                            Units.toEMU(ew.toDouble()),
+                            Units.toEMU(eh.toDouble()),
+                        )
+                    }
+                    doc.createParagraph()
+                }
             }
-            doc.createParagraph().createRun().setText(enterpriseInfo.basicInfo.ifBlank { "（未填写）" })
+
+            if (enterpriseInfo.equipmentList.isNotEmpty()) {
+                doc.createParagraph().createRun().apply {
+                    isBold = true
+                    setText("主要用能设备清单：")
+                }
+                val headers = listOf("设备名称", "设备型号", "数量", "功率", "使用时间")
+                val rowCount = enterpriseInfo.equipmentList.size + 1
+                val colCount = headers.size
+                val table = doc.createTable(rowCount.coerceAtLeast(1), colCount.coerceAtLeast(1))
+                val headerRow = table.getRow(0)
+                headers.forEachIndexed { c, text -> headerRow.getCell(c).setText(text) }
+                enterpriseInfo.equipmentList.forEachIndexed { idx, row ->
+                    val tr = table.getRow(idx + 1)
+                    tr.getCell(0).setText(row.equipmentName.ifBlank { "（空）" })
+                    tr.getCell(1).setText(row.equipmentModel.ifBlank { "（空）" })
+                    tr.getCell(2).setText(row.quantity.ifBlank { "（空）" })
+                    tr.getCell(3).setText(row.power.ifBlank { "（空）" })
+                    tr.getCell(4).setText(row.usageTime.ifBlank { "（空）" })
+                }
+                doc.createParagraph()
+            }
 
             doc.createParagraph()
 
@@ -209,6 +259,14 @@ object WordExporter {
             ImageIO.read(input) ?: return null
         }
         return img.width to img.height
+    }
+
+    private fun appendLabeled(doc: XWPFDocument, label: String, value: String) {
+        doc.createParagraph().createRun().apply {
+            isBold = true
+            setText("$label：")
+        }
+        doc.createParagraph().createRun().setText(value.ifBlank { "（未填写）" })
     }
 
     private fun sanitizeForFileName(raw: String): String =
