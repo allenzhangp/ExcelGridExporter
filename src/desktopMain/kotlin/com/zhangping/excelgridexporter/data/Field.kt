@@ -1,0 +1,10 @@
+package com.zhangping.excelgridexporter.data
+
+data class Field(
+    /** 字段 key，表格列配置中用于绑定（如 equipmentName、model） */
+    val key: String? = null,
+    val label: String,
+    val type: String,
+    val options: List<Option>? = null,
+    val columns: List<Field>? = null,
+)

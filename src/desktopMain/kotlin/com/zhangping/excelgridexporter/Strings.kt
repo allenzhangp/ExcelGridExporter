@@ -69,8 +69,6 @@ object Strings {
     const val enterpriseLabelCarbonFootprintUnit = "碳足迹单位"
     /** 碳足迹单位下拉选项 */
     val carbonFootprintUnitOptions: List<String> = listOf("t(吨)", "kg(千克)", "g(克)")
-    const val enterpriseLabelLargestStage = "占比最大的阶段"
-    const val enterpriseLabelSecondLargestStage = "占比第二大的阶段"
     const val enterpriseLabelProcessFlow = "工艺流程"
     const val enterpriseLabelTimeBoundary = "时间边界"
     const val enterpriseLabelProcessFlowImage = "工艺流程图"
@@ -103,8 +101,6 @@ object Strings {
     const val fileChooserImageFilterDesc = "图片 (*.png, *.jpg, *.jpeg, *.gif, *.bmp)"
     const val fileChooserOpenWordTemplate = "选择模版 Word"
     const val fileChooserWordTemplateFilterDesc = "Word 模版 (*.docx)"
-    const val enterpriseLabelWordTemplate = "Word 模版（可选）"
-    const val enterpriseWordTemplateNone = "未选择模版（导出时从零生成）"
 
     /** 导出 Word 默认文件名前缀，后缀为时间戳 + .docx */
     fun defaultWordFileName(timestamp: String) = "export_$timestamp.docx"
