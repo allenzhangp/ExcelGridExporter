@@ -49,7 +49,6 @@ object WordExporter {
      *
      * - 若 [wordTemplatePath] 非空：加载该 .docx，将正文中的 `{{nodeId}}` 按 [schema].nodes 从 [formValues]/Excel 取値替换，再追加 Excel 各 sheet。
      * - 若 [wordTemplatePath] 为空：新建文档，按 [formValues] + [fieldsSchema] 追加表单块，再追加 Excel。
-     * - 图片落盘到 [assetsDir] 并嵌入 Word。
      */
     fun exportDocx(
         document: EditableTemplateDocument,
@@ -57,13 +56,11 @@ object WordExporter {
         schema: TemplateSchema?,
         wordTemplatePath: String?,
         outputFile: File,
-        assetsDir: File,
     ) {
         require(outputFile.extension.equals("docx", ignoreCase = true)) {
             "outputFile 必须是 .docx"
         }
         outputFile.parentFile?.mkdirs()
-        assetsDir.mkdirs()
 
         val docx = if (wordTemplatePath != null) {
             val templateFile = File(wordTemplatePath)
@@ -101,8 +98,6 @@ object WordExporter {
                     run.setText("${sheetIndex + 1}. ${sheet.name}")
                 }
                 exportSheetTable(docx, sheet)
-                exportSummaryTableAsImageIfNeeded(docx, sheet, assetsDir)
-                exportSheetImages(docx, sheet, assetsDir)
             }
         }
 
@@ -1137,47 +1132,6 @@ object WordExporter {
         doc.createParagraph()
     }
 
-    private fun exportSummaryTableAsImageIfNeeded(
-        doc: XWPFDocument,
-        sheet: EditableTemplateSheet,
-        assetsDir: File
-    ) {
-        if (!sheet.name.contains("汇总")) return
-        if (sheet.columns.isEmpty()) return
-
-        val fileName = "${sanitizeForFileName(sheet.name)}_table.png"
-        val outFile = File(assetsDir, fileName)
-
-        val pngBytes = TableImageRenderer.renderPng(
-            columns = sheet.columns.toList(),
-            rows = sheet.rows.map { it.values.toList() },
-        )
-        outFile.writeBytes(pngBytes)
-
-        doc.createParagraph().createRun().apply {
-            isBold = true
-            setText("汇总表格截图（PNG）")
-        }
-
-        val (w, h) = readImageSizeOrNull(pngBytes) ?: (1200 to 800)
-        val maxW = 600
-        val scale = if (w > maxW) maxW.toDouble() / w else 1.0
-        val ew = (w * scale).toInt().coerceAtLeast(1)
-        val eh = (h * scale).toInt().coerceAtLeast(1)
-
-        val picRun = doc.createParagraph().createRun()
-        ByteArrayInputStream(pngBytes).use { input ->
-            picRun.addPicture(
-                input,
-                Document.PICTURE_TYPE_PNG,
-                outFile.name,
-                Units.toEMU(ew.toDouble()),
-                Units.toEMU(eh.toDouble()),
-            )
-        }
-        doc.createParagraph()
-    }
-
     private fun exportSheetTable(doc: XWPFDocument, sheet: EditableTemplateSheet) {
         if (sheet.columns.isEmpty()) {
             doc.createParagraph().createRun().setText("（无表格数据）")
@@ -1203,53 +1157,6 @@ object WordExporter {
         }
 
         doc.createParagraph() // spacing
-    }
-
-    private fun exportSheetImages(
-        doc: XWPFDocument,
-        sheet: EditableTemplateSheet,
-        assetsDir: File,
-    ) {
-        if (sheet.images.isEmpty()) return
-
-        doc.createParagraph().createRun().apply {
-            isBold = true
-            setText("图片（共 ${sheet.images.size} 张）")
-        }
-
-        sheet.images.forEach { img ->
-            val safeSheet = sanitizeForFileName(sheet.name)
-            val anchor = img.anchor?.let { "r${it.row1}c${it.col1}" } ?: "no_anchor"
-            val fileName = "${safeSheet}_${anchor}_${img.indexInSheet}.${img.extension}"
-            val outFile = File(assetsDir, fileName)
-            outFile.writeBytes(img.bytes)
-
-            val p = doc.createParagraph().apply {
-                alignment = ParagraphAlignment.LEFT
-            }
-            val run = p.createRun()
-            run.setText(" - $fileName")
-
-            // 嵌入到 word（做一个宽度上限，避免撑爆版式）
-            val (w, h) = readImageSizeOrNull(img.bytes) ?: (800 to 600)
-            val maxW = 600
-            val scale = if (w > maxW) maxW.toDouble() / w else 1.0
-            val ew = (w * scale).toInt().coerceAtLeast(1)
-            val eh = (h * scale).toInt().coerceAtLeast(1)
-
-            val picRun = doc.createParagraph().createRun()
-            ByteArrayInputStream(img.bytes).use { input ->
-                picRun.addPicture(
-                    input,
-                    pictureTypeOf(img.extension),
-                    outFile.name,
-                    Units.toEMU(ew.toDouble()),
-                    Units.toEMU(eh.toDouble()),
-                )
-            }
-
-            doc.createParagraph() // spacing
-        }
     }
 
     private fun pictureTypeOf(extension: String): Int {

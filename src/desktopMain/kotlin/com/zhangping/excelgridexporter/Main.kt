@@ -295,7 +295,6 @@ private fun App() {
                                         return@Button
                                     }
                                     val out = pickOutputDocxFile(defaultName = defaultWordName()) ?: return@Button
-                                    val assetsDir = File(out.parentFile, out.nameWithoutExtension + "_assets")
                                     isExportingWord = true
                                     scope.launch {
                                         val result = withContext(Dispatchers.IO) {
@@ -306,12 +305,11 @@ private fun App() {
                                                     schema = schemaForExport,
                                                     wordTemplatePath = templatePath!!,
                                                     outputFile = out,
-                                                    assetsDir = assetsDir,
                                                 )
                                             }
                                         }
                                         result.onSuccess {
-                                            dialogMessage = Strings.msgExportSuccess(out.absolutePath, assetsDir.absolutePath)
+                                            dialogMessage = Strings.msgExportSuccess(out.absolutePath)
                                         }.onFailure { e ->
                                             dialogMessage = Strings.msgExportFailure(e.message ?: e::class.java.name)
                                         }

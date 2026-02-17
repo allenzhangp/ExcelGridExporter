@@ -5,11 +5,6 @@ import org.apache.poi.ss.usermodel.DataFormatter
 import org.apache.poi.ss.usermodel.FormulaError
 import org.apache.poi.ss.usermodel.Sheet
 import org.apache.poi.ss.util.CellRangeAddress
-import org.apache.poi.xssf.usermodel.XSSFClientAnchor
-import org.apache.poi.xssf.usermodel.XSSFDrawing
-import org.apache.poi.xssf.usermodel.XSSFPicture
-import org.apache.poi.xssf.usermodel.XSSFShape
-import org.apache.poi.xssf.usermodel.XSSFShapeGroup
 import org.apache.poi.xssf.usermodel.XSSFSheet
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import java.io.File
@@ -77,13 +72,11 @@ object ExcelTemplateReader {
                         }
                     }
 
-                    val images = extractImages(sheet)
-
                     ExcelTemplateSheet(
                         name = sheet.sheetName,
                         columns = columns,
                         rows = rows,
-                        images = images,
+                        images = emptyList(),
                     )
                 }
 
@@ -215,57 +208,6 @@ object ExcelTemplateReader {
             CellType.FORMULA -> ""
             else -> ""
         }
-    }
-
-    private fun extractImages(sheet: XSSFSheet): List<ExcelTemplateImage> {
-        val drawing: XSSFDrawing? = sheet.relations.filterIsInstance<XSSFDrawing>().firstOrNull()
-            ?: sheet.drawingPatriarch
-        val shapes = drawing?.shapes.orEmpty()
-
-        val result = mutableListOf<ExcelTemplateImage>()
-        var index = 0
-        for (shape in flattenShapes(shapes)) {
-            val picture = shape as? XSSFPicture ?: continue
-            val data = picture.pictureData ?: continue
-            val ext = data.suggestFileExtension().ifBlank { "bin" }
-            val anchor = picture.anchor as? XSSFClientAnchor
-            val cellAnchor = anchor?.let {
-                ExcelCellAnchor(
-                    row1 = it.row1,
-                    col1 = it.col1.toInt(),
-                    row2 = it.row2,
-                    col2 = it.col2.toInt(),
-                )
-            }
-
-            result += ExcelTemplateImage(
-                indexInSheet = index++,
-                extension = ext,
-                anchor = cellAnchor,
-                bytes = data.data,
-            )
-        }
-        return result
-    }
-
-    private fun flattenShapes(shapes: List<XSSFShape>): List<XSSFShape> {
-        val out = ArrayList<XSSFShape>(shapes.size)
-        fun visit(shape: XSSFShape) {
-            out += shape
-            val group = shape as? XSSFShapeGroup ?: return
-            childrenOf(group).forEach { visit(it) }
-        }
-        shapes.forEach { visit(it) }
-        return out
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun childrenOf(group: XSSFShapeGroup): List<XSSFShape> {
-        // 不同 POI 版本的 API 略有差异，这里用反射拿到子 shape 列表，避免编译期耦合。
-        val m = group.javaClass.methods.firstOrNull { it.name == "getShapes" && it.parameterCount == 0 }
-            ?: return emptyList()
-        val raw = m.invoke(group) as? List<*> ?: return emptyList()
-        return raw.filterIsInstance<XSSFShape>()
     }
 
     private class MergedCellResolver(sheet: Sheet) {

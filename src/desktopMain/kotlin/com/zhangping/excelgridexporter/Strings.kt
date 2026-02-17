@@ -37,7 +37,7 @@ object Strings {
     const val msgExportNeedExcel = "请先导入一个包含数据的 Excel。"
     const val msgExportNeedWordTemplate = "请先选择 Word 模版（第三步中「Word 模版」）。"
     const val msgExportNeedEnterprise = "企业基本信息未填写完整：\n- 公司名称、企业简介都需要填写。"
-    fun msgExportSuccess(path: String, assetsPath: String) = "导出成功：\n$path\n图片已保存到：\n$assetsPath"
+    fun msgExportSuccess(path: String) = "导出成功：\n$path"
     fun msgExportFailure(error: String) = "导出失败：$error"
 
     // ---------- Tab 标签 ----------
