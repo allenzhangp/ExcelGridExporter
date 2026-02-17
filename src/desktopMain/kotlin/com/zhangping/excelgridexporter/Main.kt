@@ -131,9 +131,7 @@ private fun App() {
     Column(Modifier.fillMaxSize()) {
         // 步骤指示
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -159,18 +157,23 @@ private fun App() {
 
         // 步骤内容：用 weight(1f) 限制高度；每步内部单独处理滚动，避免 LazyColumn 收到无限高度
         Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(16.dp),
+            Modifier.weight(1f).fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f).fillMaxWidth()) {
                 when (currentStep) {
                     1 -> {
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(Strings.wizardStep1Hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                Strings.wizardStep1Hint,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(Strings.wizardFieldsConfigSource, style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     pickJsonFile(Strings.fileChooserFieldsConfig)?.let { file ->
@@ -201,9 +204,14 @@ private fun App() {
                             }
                         }
                     }
+
                     2 -> {
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(Strings.wizardStep2Hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                Strings.wizardStep2Hint,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Button(
                                 onClick = {
                                     val input = pickInputXlsxFile() ?: return@Button
@@ -237,15 +245,22 @@ private fun App() {
                             }
                         }
                     }
+
                     3 -> {
                         Column(
-                            Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState()),
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text(Strings.wizardStep3Hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                Strings.wizardStep3Hint,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(Strings.wizardNodesConfigSource, style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     pickJsonFile(Strings.fileChooserNodesConfig)?.let { file ->
@@ -263,7 +278,11 @@ private fun App() {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text("Word 模版（可选）：", style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     pickWordTemplateFile()?.let { wordTemplatePath = it.absolutePath }
@@ -276,65 +295,85 @@ private fun App() {
                             }
                             Text(Strings.wizardPreviewTitle, style = MaterialTheme.typography.titleSmall)
                             if (previewMap.isEmpty()) {
-                                Text(Strings.wizardPreviewEmpty, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    Strings.wizardPreviewEmpty,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             } else {
                                 previewMap.forEach { (nodeId, item) ->
                                     PreviewItemRow(nodeId = nodeId, item = item)
                                 }
-                            }
-                            Button(
-                                onClick = {
-                                    val doc = importedDoc
-                                    if (doc == null || doc.sheets.isEmpty()) {
-                                        dialogMessage = Strings.msgExportNeedExcel
-                                        return@Button
-                                    }
-                                    val templatePath = wordTemplatePath?.takeIf { it.isNotBlank() }
-                                    if (templatePath.isNullOrBlank() || !File(templatePath).exists()) {
-                                        dialogMessage = Strings.msgExportNeedWordTemplate
-                                        return@Button
-                                    }
-                                    val out = pickOutputDocxFile(defaultName = defaultWordName()) ?: return@Button
-                                    isExportingWord = true
-                                    scope.launch {
-                                        val result = withContext(Dispatchers.IO) {
-                                            runCatching {
-                                                WordExporter.exportDocx(
-                                                    document = doc,
-                                                    formValues = formValues,
-                                                    schema = schemaForExport,
-                                                    wordTemplatePath = templatePath!!,
-                                                    outputFile = out,
-                                                )
-                                            }
-                                        }
-                                        result.onSuccess {
-                                            dialogMessage = Strings.msgExportSuccess(out.absolutePath)
-                                        }.onFailure { e ->
-                                            dialogMessage = Strings.msgExportFailure(e.message ?: e::class.java.name)
-                                        }
-                                        isExportingWord = false
-                                    }
-                                },
-                                enabled = importedDoc != null && !isExportingWord,
-                            ) {
-                                Text(if (isExportingWord) Strings.btnExporting else Strings.btnExportWordStep)
                             }
                         }
                     }
                 }
             }
 
-            // 上一步 / 下一步
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                if (currentStep > 1) {
-                    Button(onClick = { currentStep-- }) { Text(Strings.btnPrevStep) }
+            // 上一步 / 下一步；最后一步显示「导出 Word」
+            Row(
+                Modifier.fillMaxWidth().padding(top = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        UserPreferences.clear()
+                        fieldsConfigPath = null
+                        nodesConfigPath = null
+                        dialogMessage = Strings.msgClearedSavedConfigPaths
+                    }) { Text(Strings.btnClearSavedConfigPaths) }
                 }
-                if (currentStep < 3) {
-                    Button(
-                        onClick = { currentStep++ },
-                        modifier = if (currentStep > 1) Modifier.padding(start = 8.dp) else Modifier,
-                    ) { Text(Strings.btnNextStep) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (currentStep > 1) {
+                        Button(onClick = { currentStep-- }) { Text(Strings.btnPrevStep) }
+                    }
+                    if (currentStep < 3) {
+                        Button(
+                            onClick = { currentStep++ },
+                            modifier = if (currentStep > 1) Modifier.padding(start = 8.dp) else Modifier,
+                        ) { Text(Strings.btnNextStep) }
+                    } else {
+                        Button(
+                            onClick = {
+                                val doc = importedDoc
+                                if (doc == null || doc.sheets.isEmpty()) {
+                                    dialogMessage = Strings.msgExportNeedExcel
+                                    return@Button
+                                }
+                                val templatePath = wordTemplatePath?.takeIf { it.isNotBlank() }
+                                if (templatePath.isNullOrBlank() || !File(templatePath).exists()) {
+                                    dialogMessage = Strings.msgExportNeedWordTemplate
+                                    return@Button
+                                }
+                                val out = pickOutputDocxFile(defaultName = defaultWordName()) ?: return@Button
+                                isExportingWord = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            WordExporter.exportDocx(
+                                                document = doc,
+                                                formValues = formValues,
+                                                schema = schemaForExport,
+                                                wordTemplatePath = templatePath!!,
+                                                outputFile = out,
+                                            )
+                                        }
+                                    }
+                                    result.onSuccess {
+                                        dialogMessage = Strings.msgExportSuccess(out.absolutePath)
+                                    }.onFailure { e ->
+                                        dialogMessage = Strings.msgExportFailure(e.message ?: e::class.java.name)
+                                    }
+                                    isExportingWord = false
+                                }
+                            },
+                            enabled = importedDoc != null && !isExportingWord,
+                            modifier = if (currentStep > 1) Modifier.padding(start = 8.dp) else Modifier,
+                        ) {
+                            Text(if (isExportingWord) Strings.btnExporting else Strings.btnExportWordStep)
+                        }
+                    }
                 }
             }
         }
@@ -361,18 +400,13 @@ private fun PreviewItemRow(nodeId: String, item: PreviewItem) {
                     Text(item.value.take(200).ifBlank { "（空）" }, style = MaterialTheme.typography.bodySmall)
                 }
             }
+
             is PreviewItem.Table -> {
                 Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .border(1.dp, MaterialTheme.colorScheme.outline),
+                    Modifier.fillMaxWidth().padding(top = 4.dp).border(1.dp, MaterialTheme.colorScheme.outline),
                 ) {
                     Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        Modifier.fillMaxWidth().padding(4.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         item.headers.forEach { h ->
@@ -381,23 +415,34 @@ private fun PreviewItemRow(nodeId: String, item: PreviewItem) {
                     }
                     item.rows.take(10).forEach { row ->
                         Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(4.dp),
+                            Modifier.fillMaxWidth().padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             row.forEach { cell ->
-                                Text(cell.take(50), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                Text(
+                                    cell.take(50),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
                     if (item.rows.size > 10) {
-                        Text("… 共 ${item.rows.size} 行", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "… 共 ${item.rows.size} 行",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
+
             is PreviewItem.Image -> {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(" → （图片）", style = MaterialTheme.typography.bodySmall)
                     if (item.path.isNotBlank()) {
                         val path = item.path
@@ -417,7 +462,11 @@ private fun PreviewItemRow(nodeId: String, item: PreviewItem) {
                                 contentScale = ContentScale.Fit,
                             )
                         } else {
-                            Text(path.take(120), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                path.take(120),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -461,7 +510,9 @@ private fun pickOutputDocxFile(defaultName: String): File? {
     }
     if (chooser.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) return null
     val selected = chooser.selectedFile ?: return null
-    return if (selected.name.endsWith(".docx", ignoreCase = true)) selected else File(selected.parentFile, selected.name + ".docx")
+    return if (selected.name.endsWith(".docx", ignoreCase = true)) selected else File(
+        selected.parentFile, selected.name + ".docx"
+    )
 }
 
 private fun defaultWordName(): String {

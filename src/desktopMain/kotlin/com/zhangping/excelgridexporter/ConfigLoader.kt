@@ -124,4 +124,10 @@ object UserPreferences {
         if (path != null) prefs?.put(KEY_NODES_CONFIG_PATH, path)
         else prefs?.remove(KEY_NODES_CONFIG_PATH)
     }
+
+    /** 清空已保存的配置路径（fields / nodes），下次启动将使用 classpath 内置配置。 */
+    fun clear() {
+        prefs?.remove(KEY_FIELDS_CONFIG_PATH)
+        prefs?.remove(KEY_NODES_CONFIG_PATH)
+    }
 }

@@ -37,6 +37,7 @@ object Strings {
     const val msgExportNeedExcel = "请先导入一个包含数据的 Excel。"
     const val msgExportNeedWordTemplate = "请先选择 Word 模版（第三步中「Word 模版」）。"
     const val msgExportNeedEnterprise = "企业基本信息未填写完整：\n- 公司名称、企业简介都需要填写。"
+    const val msgClearedSavedConfigPaths = "已清空已保存的配置路径，将使用内置配置。"
     fun msgExportSuccess(path: String) = "导出成功：\n$path"
     fun msgExportFailure(error: String) = "导出失败：$error"
 
@@ -121,6 +122,7 @@ object Strings {
     const val wizardFieldsConfigSource = "表单配置来源："
     const val wizardNodesConfigSource = "节点配置来源："
     const val wizardUsingBuiltIn = "（使用内置）"
+    const val btnClearSavedConfigPaths = "清空已保存的配置路径"
     const val wizardPreviewTitle = "导出预览"
     const val wizardPreviewEmpty = "请先完成第一步、第二步并加载 nodes 配置。"
     const val fileChooserFieldsConfig = "选择 fields_config.json"
