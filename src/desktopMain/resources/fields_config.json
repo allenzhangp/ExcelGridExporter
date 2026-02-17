@@ -1,0 +1,37 @@
+{
+  "companyName": {"label": "公司名称", "type": "text"},
+  "companyIntro": {"label": "企业简介", "type": "text"},
+  "productName": {"label": "产品名称", "type": "text"},
+  "productModel": {"label": "产品型号", "type": "text"},
+  "functionalUnit": {"label": "功能单元/产品单元", "type": "text"},
+  "timeBoundary": {"label": "时间边界", "type": "text"},
+  "systemBoundary": {
+    "label": "系统边界", "type": "select",
+    "options": [
+      {"label": "从摇篮到大门", "value": "CRADLE_TO_GATE"},
+      {"label": "从摇篮到坟墓", "value": "CRADLE_TO_GRAVE"}
+    ]
+  },
+  "carbonFootprintUnit": {
+    "label": "碳足迹单位", "type": "select",
+    "options": [
+      {"label": "kg", "value": "unit_kg"},
+      {"label": "g", "value": "unit_g"},
+      {"label": "t", "value": "unit_t"}
+    ]
+  },
+  "processFlow": {"label": "工艺流程", "type": "text"},
+  "processFlowImage": {"label": "工艺流程图", "type": "image"},
+  "summaryPieChartImage": {"label": "汇总sheet里生成的饼图", "type": "image"},
+  "summaryBarChartImage": {"label": "汇总sheet里生成的蓝色柱状图", "type": "image"},
+  "mainEquipment": {
+    "label": "主要用能设备清单", "type": "table",
+    "columns": [
+      {"key": "equipmentName", "label": "设备名称", "type": "text"},
+      {"key": "model", "label": "设备型号", "type": "text"},
+      {"key": "quantity", "label": "数量", "type": "number"},
+      {"key": "power", "label": "功率", "type": "text"},
+      {"key": "usageTime", "label": "使用时间", "type": "text"}
+    ]
+  }
+}

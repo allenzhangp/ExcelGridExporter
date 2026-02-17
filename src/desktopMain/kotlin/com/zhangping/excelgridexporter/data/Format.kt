@@ -1,6 +1,14 @@
 package com.zhangping.excelgridexporter.data
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class Format(
-    val type: String? = null,     // NUMBER / PERCENT
+    val type: FormatType? = null,     // NUMBER / PERCENT
     val scale: Int? = null
 )
+
+enum class FormatType {
+    NUMBER,
+    PERCENT
+}

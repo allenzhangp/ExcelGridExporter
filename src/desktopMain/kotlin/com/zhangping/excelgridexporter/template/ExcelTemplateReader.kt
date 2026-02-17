@@ -1,6 +1,8 @@
 package com.zhangping.excelgridexporter.template
 
+import org.apache.poi.ss.usermodel.CellType
 import org.apache.poi.ss.usermodel.DataFormatter
+import org.apache.poi.ss.usermodel.FormulaError
 import org.apache.poi.ss.usermodel.Sheet
 import org.apache.poi.ss.util.CellRangeAddress
 import org.apache.poi.xssf.usermodel.XSSFClientAnchor
@@ -57,20 +59,22 @@ object ExcelTemplateReader {
                     val rows = if (headerRowIndex == null || maxColExclusive == 0) {
                         emptyList()
                     } else {
-                        usedRowIndexes
-                            .filter { it > headerRowIndex }
-                            .map { rowIndex ->
-                                (0 until maxColExclusive).map { colIndex ->
-                                    readCellText(
-                                        sheet = sheet,
-                                        rowIndex = rowIndex,
-                                        colIndex = colIndex,
-                                        formatter = formatter,
-                                        evaluator = evaluator,
-                                        mergedResolver = mergedResolver,
-                                    )
-                                }
+                        // 关键：不要只按 usedRowIndexes 取行，否则会跳过“空行”，导致后续按坐标理解时发生行偏移。
+                        // 这里改为：从表头下一行开始，一直到“最后一条有内容的行”，中间空行也保留（值为空串）。
+                        val lastUsedRow = usedRowIndexes.maxOrNull() ?: headerRowIndex
+                        if (lastUsedRow <= headerRowIndex) emptyList()
+                        else (headerRowIndex + 1..lastUsedRow).map { rowIndex ->
+                            (0 until maxColExclusive).map { colIndex ->
+                                readCellText(
+                                    sheet = sheet,
+                                    rowIndex = rowIndex,
+                                    colIndex = colIndex,
+                                    formatter = formatter,
+                                    evaluator = evaluator,
+                                    mergedResolver = mergedResolver,
+                                )
                             }
+                        }
                     }
 
                     val images = extractImages(sheet)
@@ -146,6 +150,10 @@ object ExcelTemplateReader {
         return max
     }
 
+    /**
+     * 读取单元格显示值：兼容公式单元格，优先取计算结果；非公式单元格取直接内容。
+     * 公式单元格会先 evaluateFormulaCell 再格式化，确保得到 Excel 计算后的值而非公式字符串。
+     */
     private fun readCellText(
         sheet: Sheet,
         rowIndex: Int,
@@ -155,15 +163,58 @@ object ExcelTemplateReader {
         mergedResolver: MergedCellResolver,
     ): String {
         val row = sheet.getRow(rowIndex) ?: return ""
-        val cell = row.getCell(colIndex)
-        if (cell != null) {
-            return formatter.formatCellValue(cell, evaluator).orEmpty()
+        var cell = row.getCell(colIndex)
+        if (cell == null) {
+            val mergedTopLeft = mergedResolver.topLeftOf(rowIndex, colIndex) ?: return ""
+            val tlRow = sheet.getRow(mergedTopLeft.first) ?: return ""
+            cell = tlRow.getCell(mergedTopLeft.second) ?: return ""
+        }
+        return formatCellValueWithFormulaSupport(cell, formatter, evaluator)
+    }
+
+    /**
+     * 格式化单元格：若为公式单元格则先求值再格式化，确保得到计算结果而非公式文本。
+     */
+    private fun formatCellValueWithFormulaSupport(
+        cell: org.apache.poi.ss.usermodel.Cell,
+        formatter: DataFormatter,
+        evaluator: org.apache.poi.ss.usermodel.FormulaEvaluator,
+    ): String {
+        // 公式单元格：优先使用 Excel 文件保存的“缓存计算结果”
+        // - 外部链接/不支持函数：POI 现场求值可能错误；缓存结果更接近 Excel 展示
+        if (cell.cellType == CellType.FORMULA) {
+            val cached = runCatching { formatFormulaCellFromCache(cell, formatter) }.getOrNull()
+            if (!cached.isNullOrBlank()) return cached
         }
 
-        val mergedTopLeft = mergedResolver.topLeftOf(rowIndex, colIndex) ?: return ""
-        val tlRow = sheet.getRow(mergedTopLeft.first) ?: return ""
-        val tlCell = tlRow.getCell(mergedTopLeft.second) ?: return ""
-        return formatter.formatCellValue(tlCell, evaluator).orEmpty()
+        // 回退：使用 evaluator（可能会现场计算）
+        return runCatching { formatter.formatCellValue(cell, evaluator).orEmpty() }
+            .getOrElse { "" }
+    }
+
+    /**
+     * 从公式单元格的缓存结果取显示值（不做现场计算）。
+     * 注意：这是“Excel 上次保存时的计算结果”，与 Excel 看到的一致性通常最好。
+     */
+    private fun formatFormulaCellFromCache(
+        cell: org.apache.poi.ss.usermodel.Cell,
+        formatter: DataFormatter,
+    ): String {
+        val style = cell.cellStyle
+        return when (cell.cachedFormulaResultType) {
+            CellType.NUMERIC -> formatter.formatRawCellContents(
+                cell.numericCellValue,
+                style.dataFormat.toInt(),
+                style.dataFormatString,
+            ).orEmpty()
+            CellType.STRING -> cell.richStringCellValue?.string.orEmpty()
+            CellType.BOOLEAN -> cell.booleanCellValue.toString()
+            CellType.ERROR -> FormulaError.forInt(cell.errorCellValue.toInt()).string
+            CellType.BLANK -> ""
+            // 理论上不会出现；兜底返回空串
+            CellType.FORMULA -> ""
+            else -> ""
+        }
     }
 
     private fun extractImages(sheet: XSSFSheet): List<ExcelTemplateImage> {

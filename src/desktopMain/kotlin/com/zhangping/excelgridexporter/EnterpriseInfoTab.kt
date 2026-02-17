@@ -32,124 +32,57 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.zhangping.excelgridexporter.template.EquipmentRow
-import com.zhangping.excelgridexporter.template.EnterpriseInfo
+import com.zhangping.excelgridexporter.data.Field
+import com.zhangping.excelgridexporter.data.FormValues
+import com.zhangping.excelgridexporter.data.TemplateSchema
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
 /**
- * 「企业基本信息」Tab 内容：企业信息表单、工艺流程图、设备清单等。
+ * 「企业基本信息」Tab 内容：由 config.fields 驱动，表单与表格读写 FormValues。
  */
 @Composable
 fun EnterpriseInfoContent(
-    enterpriseInfo: EnterpriseInfo,
-    onEnterpriseInfoChange: (EnterpriseInfo) -> Unit,
+    schema: TemplateSchema?,
+    formValues: FormValues,
+    onFormValuesChange: (FormValues) -> Unit,
     wordTemplatePath: String?,
     onWordTemplatePathChange: (String?) -> Unit,
+    showWordTemplatePicker: Boolean = true,
 ) {
     val scrollState = rememberScrollState()
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(16.dp)
             .verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(Strings.enterpriseHint, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        labelField(
-            label = Strings.enterpriseLabelCompanyName,
-            value = enterpriseInfo.companyName,
-            onValueChange = { onEnterpriseInfoChange(enterpriseInfo.copy(companyName = it)) },
-            singleLine = true,
-        )
-        labelField(
-            label = Strings.enterpriseLabelCompanyIntro,
-            value = enterpriseInfo.companyIntro,
-            onValueChange = { onEnterpriseInfoChange(enterpriseInfo.copy(companyIntro = it)) },
-            singleLine = false,
-            minHeight = 120.dp,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            labelField(
-                label = Strings.enterpriseLabelProductName,
-                value = enterpriseInfo.productName,
-                onValueChange = { onEnterpriseInfoChange(enterpriseInfo.copy(productName = it)) },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-            )
-            labelField(
-                label = Strings.enterpriseLabelProductModel,
-                value = enterpriseInfo.productModel,
-                onValueChange = { onEnterpriseInfoChange(enterpriseInfo.copy(productModel = it)) },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-            )
-        }
-        labelField(
-            label = Strings.enterpriseLabelFunctionalUnit,
-            value = enterpriseInfo.functionalUnit,
-            onValueChange = { onEnterpriseInfoChange(enterpriseInfo.copy(functionalUnit = it)) },
-            singleLine = true,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            labelDropdown(
-                label = Strings.enterpriseLabelSystemBoundary,
-                value = enterpriseInfo.systemBoundary,
-                options = Strings.systemBoundaryOptions,
-                onValueChange = { onEnterpriseInfoChange(enterpriseInfo.copy(systemBoundary = it)) },
-                modifier = Modifier.weight(1f),
-            )
-            labelDropdown(
-                label = Strings.enterpriseLabelCarbonFootprintUnit,
-                value = enterpriseInfo.carbonFootprintUnit,
-                options = Strings.carbonFootprintUnitOptions,
-                onValueChange = { onEnterpriseInfoChange(enterpriseInfo.copy(carbonFootprintUnit = it)) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        labelField(
-            label = Strings.enterpriseLabelProcessFlow,
-            value = enterpriseInfo.processFlow,
-            onValueChange = { onEnterpriseInfoChange(enterpriseInfo.copy(processFlow = it)) },
-            singleLine = true,
-        )
-        labelField(
-            label = Strings.enterpriseLabelTimeBoundary,
-            value = enterpriseInfo.timeBoundary,
-            onValueChange = { onEnterpriseInfoChange(enterpriseInfo.copy(timeBoundary = it)) },
-            singleLine = true,
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                Strings.enterpriseLabelProcessFlowImage,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (showWordTemplatePicker) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(onClick = {
-                    pickImageFile()?.let { file ->
-                        onEnterpriseInfoChange(enterpriseInfo.copy(processFlowImagePath = file.absolutePath))
-                    }
-                }) {
-                    Text(Strings.enterpriseBtnSelectImage)
+                Text(
+                    "Word 导出模版（可选）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = {
+                        pickWordTemplateFile()?.let { onWordTemplatePathChange(it.absolutePath) }
+                    },
+                ) {
+                    Text(Strings.fileChooserOpenWordTemplate)
                 }
                 Text(
-                    text = enterpriseInfo.processFlowImagePath.ifBlank { "（未选择）" },
+                    text = if (wordTemplatePath.isNullOrBlank()) "（未选择）" else wordTemplatePath,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (enterpriseInfo.processFlowImagePath.isBlank())
+                    color = if (wordTemplatePath.isNullOrBlank())
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     else
                         MaterialTheme.colorScheme.onSurface,
@@ -157,33 +90,107 @@ fun EnterpriseInfoContent(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    Strings.enterpriseLabelEquipmentList,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Button(
-                    onClick = {
-                        onEnterpriseInfoChange(
-                            enterpriseInfo.copy(
-                                equipmentList = enterpriseInfo.equipmentList + EquipmentRow(),
-                            ),
+        val fields = schema?.fields
+        if (fields.isNullOrEmpty()) {
+            Text(
+                "请确保 fields_config.json 含字段定义",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            )
+        } else {
+            fields.entries.forEach { (fieldKey, field) ->
+                when (field.type) {
+                    "text" -> {
+                        val isMultiline = fieldKey == "companyIntro"
+                        labelField(
+                            label = field.label,
+                            value = formValues.getText(fieldKey),
+                            onValueChange = { onFormValuesChange(formValues.setText(fieldKey, it)) },
+                            singleLine = !isMultiline,
+                            minHeight = if (isMultiline) 120.dp else null,
                         )
-                    },
-                ) {
-                    Text(Strings.enterpriseBtnAddRow)
+                    }
+                    "select" -> {
+                        val options = field.options ?: emptyList()
+                        val optionLabels = options.map { it.label }
+                        val currentValue = formValues.getText(fieldKey)
+                        val currentLabel = options.find { it.value == currentValue }?.label ?: currentValue
+                        labelDropdown(
+                            label = field.label,
+                            value = currentLabel,
+                            optionsWithValues = options,
+                            onValueChange = { value -> onFormValuesChange(formValues.setText(fieldKey, value)) },
+                        )
+                    }
+                    "image" -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                field.label,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(onClick = {
+                                    pickImageFile()?.let { file ->
+                                        onFormValuesChange(formValues.setImagePath(fieldKey, file.absolutePath))
+                                    }
+                                }) {
+                                    Text(Strings.enterpriseBtnSelectImage)
+                                }
+                                Text(
+                                    text = formValues.getImagePath(fieldKey).ifBlank { "（未选择）" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (formValues.getImagePath(fieldKey).isBlank())
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    else
+                                        MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                    "table" -> {
+                        val columns = field.columns ?: emptyList()
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    field.label,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Button(
+                                    onClick = {
+                                        val rows = formValues.getTable(fieldKey) + emptyMap<String, String>()
+                                        onFormValuesChange(formValues.setTable(fieldKey, rows))
+                                    },
+                                ) {
+                                    Text(Strings.enterpriseBtnAddRow)
+                                }
+                            }
+                            ConfigTable(
+                                columns = columns,
+                                rows = formValues.getTable(fieldKey),
+                                onRowsChange = { onFormValuesChange(formValues.setTable(fieldKey, it)) },
+                            )
+                        }
+                    }
+                    else -> {
+                        labelField(
+                            label = field.label,
+                            value = formValues.getText(fieldKey),
+                            onValueChange = { onFormValuesChange(formValues.setText(fieldKey, it)) },
+                            singleLine = true,
+                        )
+                    }
                 }
             }
-            EquipmentTable(
-                equipmentList = enterpriseInfo.equipmentList,
-                onEquipmentListChange = { onEnterpriseInfoChange(enterpriseInfo.copy(equipmentList = it)) },
-            )
         }
     }
 }
@@ -228,7 +235,7 @@ private fun labelField(
 private fun labelDropdown(
     label: String,
     value: String,
-    options: List<String>,
+    optionsWithValues: List<com.zhangping.excelgridexporter.data.Option>,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -265,11 +272,11 @@ private fun labelDropdown(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
             ) {
-                options.forEach { option ->
+                optionsWithValues.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(option) },
+                        text = { Text(option.label) },
                         onClick = {
-                            onValueChange(option)
+                            onValueChange(option.value)
                             expanded = false
                         },
                     )
@@ -280,13 +287,15 @@ private fun labelDropdown(
 }
 
 @Composable
-private fun EquipmentTable(
-    equipmentList: List<EquipmentRow>,
-    onEquipmentListChange: (List<EquipmentRow>) -> Unit,
+private fun ConfigTable(
+    columns: List<Field>,
+    rows: List<Map<String, String>>,
+    onRowsChange: (List<Map<String, String>>) -> Unit,
 ) {
-    if (equipmentList.isEmpty()) {
+    if (columns.isEmpty()) return
+    if (rows.isEmpty()) {
         Text(
-            "（暂无设备，可点击「新增一行」添加）",
+            "（暂无数据，可点击「新增一行」添加）",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
         )
@@ -297,88 +306,41 @@ private fun EquipmentTable(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            tableHeader(Strings.enterpriseEquipmentName, Modifier.weight(1.5f))
-            tableHeader(Strings.enterpriseEquipmentModel, Modifier.weight(1.2f))
-            tableHeader(Strings.enterpriseEquipmentQuantity, Modifier.weight(0.6f))
-            tableHeader(Strings.enterpriseEquipmentPower, Modifier.weight(0.8f))
-            tableHeader(Strings.enterpriseEquipmentUsageTime, Modifier.weight(1f))
+            columns.forEach { col ->
+                tableHeader(col.label, Modifier.weight(1f))
+            }
             Spacer(Modifier.width(48.dp))
         }
-        equipmentList.forEachIndexed { index, row ->
+        rows.forEachIndexed { rowIndex, row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedTextField(
-                    value = row.equipmentName,
-                    onValueChange = {
-                        onEquipmentListChange(
-                            equipmentList.mapIndexed { i, r ->
-                                if (i == index) r.copy(equipmentName = it) else r
-                            },
-                        )
-                    },
-                    modifier = Modifier.weight(1.5f).height(48.dp),
-                    singleLine = true,
-                    placeholder = { Text(Strings.cellPlaceholderEmpty, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)) },
-                )
-                OutlinedTextField(
-                    value = row.equipmentModel,
-                    onValueChange = {
-                        onEquipmentListChange(
-                            equipmentList.mapIndexed { i, r ->
-                                if (i == index) r.copy(equipmentModel = it) else r
-                            },
-                        )
-                    },
-                    modifier = Modifier.weight(1.2f).height(48.dp),
-                    singleLine = true,
-                    placeholder = { Text(Strings.cellPlaceholderEmpty, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)) },
-                )
-                OutlinedTextField(
-                    value = row.quantity,
-                    onValueChange = {
-                        onEquipmentListChange(
-                            equipmentList.mapIndexed { i, r ->
-                                if (i == index) r.copy(quantity = it) else r
-                            },
-                        )
-                    },
-                    modifier = Modifier.weight(0.6f).height(48.dp),
-                    singleLine = true,
-                    placeholder = { Text(Strings.cellPlaceholderEmpty, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)) },
-                )
-                OutlinedTextField(
-                    value = row.power,
-                    onValueChange = {
-                        onEquipmentListChange(
-                            equipmentList.mapIndexed { i, r ->
-                                if (i == index) r.copy(power = it) else r
-                            },
-                        )
-                    },
-                    modifier = Modifier.weight(0.8f).height(48.dp),
-                    singleLine = true,
-                    placeholder = { Text(Strings.cellPlaceholderEmpty, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)) },
-                )
-                OutlinedTextField(
-                    value = row.usageTime,
-                    onValueChange = {
-                        onEquipmentListChange(
-                            equipmentList.mapIndexed { i, r ->
-                                if (i == index) r.copy(usageTime = it) else r
-                            },
-                        )
-                    },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    singleLine = true,
-                    placeholder = { Text(Strings.cellPlaceholderEmpty, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)) },
-                )
+                columns.forEach { col ->
+                    val colKey = col.key ?: col.label
+                    val value = row[colKey].orEmpty()
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { new ->
+                            val newRows = rows.toMutableList()
+                            val newRow = row.toMutableMap().apply { put(colKey, new) }
+                            newRows[rowIndex] = newRow
+                            onRowsChange(newRows)
+                        },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        singleLine = true,
+                        placeholder = {
+                            Text(
+                                Strings.cellPlaceholderEmpty,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            )
+                        },
+                    )
+                }
                 TextButton(
-                    onClick = {
-                        onEquipmentListChange(equipmentList.filterIndexed { i, _ -> i != index })
-                    },
+                    onClick = { onRowsChange(rows.filterIndexed { i, _ -> i != rowIndex }) },
                 ) {
                     Text("删除", color = MaterialTheme.colorScheme.error)
                 }
@@ -402,6 +364,16 @@ private fun pickImageFile(): File? {
     val chooser = JFileChooser().apply {
         dialogTitle = Strings.fileChooserOpenImage
         fileFilter = FileNameExtensionFilter(Strings.fileChooserImageFilterDesc, "png", "jpg", "jpeg", "gif", "bmp")
+    }
+    val result = chooser.showOpenDialog(null)
+    if (result != JFileChooser.APPROVE_OPTION) return null
+    return chooser.selectedFile
+}
+
+private fun pickWordTemplateFile(): File? {
+    val chooser = JFileChooser().apply {
+        dialogTitle = Strings.fileChooserOpenWordTemplate
+        fileFilter = FileNameExtensionFilter(Strings.fileChooserWordTemplateFilterDesc, "docx")
     }
     val result = chooser.showOpenDialog(null)
     if (result != JFileChooser.APPROVE_OPTION) return null

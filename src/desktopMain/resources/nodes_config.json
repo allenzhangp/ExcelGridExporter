@@ -1,0 +1,255 @@
+{
+  "companyNameCover": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "companyName"},
+    "style": {"fontSize": 26, "bold": true}
+  },
+  "productNameCover": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "productName"},
+    "style": {"fontSize": 26, "bold": true}
+  },
+  "productModelCover": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "productModel"},
+    "style": {"fontSize": 26, "bold": true}
+  },
+  "companyName": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "companyName"}
+  },
+  "productName": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "productName"}
+  },
+  "productModel": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "productModel"}
+  },
+  "carbonFootprintUnitText": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "carbonFootprintUnit"}
+  },
+  "systemBoundaryText": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "systemBoundary"}
+  },
+  "functionalUnit": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "functionalUnit"}
+  },
+  "companyIntro": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "companyIntro"}
+  },
+  "mainEquipmentTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "FORM", "field": "mainEquipment"
+    }
+  },
+  "maxStage": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "B3:G3"},
+    "compute": {"type": "RANK", "order": "DESC", "index": 0, "nameRange": "B1:G1"}
+  },
+  "maxStageName": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "B3:G3"},
+    "compute": {"type": "RANK", "order": "DESC", "index": 0, "nameRange": "B1:G1", "returnColumnName": true}
+  },
+  "secondStage": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "B3:G3"},
+    "compute": {"type": "RANK", "order": "DESC", "index": 1, "nameRange": "B1:G1"}
+  },
+  "secondStageName": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "B3:G3"},
+    "compute": {"type": "RANK", "order": "DESC", "index": 1, "nameRange": "B1:G1", "returnColumnName": true}
+  },
+  "summaryA1H3Range": {
+    "type": "TABLE",
+    "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "A1:H3"}
+  },
+  "summaryA12H15Range": {
+    "type": "TABLE",
+    "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "A12:H15"}
+  },
+  "timeBoundary": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "timeBoundary"}
+  },
+  "processFlow": {
+    "type": "TEXT",
+    "source": {"type": "FORM", "field": "processFlow"}
+  },
+  "processFlowImageNode": {
+    "type": "IMAGE",
+    "source": {"type": "FORM", "field": "processFlowImage"}
+  },
+  "summaryPieChartNode": {
+    "type": "IMAGE",
+    "source": {"type": "FORM", "field": "summaryPieChartImage"}
+  },
+  "summaryBarChartNode": {
+    "type": "IMAGE",
+    "source": {"type": "FORM", "field": "summaryBarChartImage"}
+  },
+  "productUsageShare": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "F3"},
+    "format": {"type": "NUMBER", "scale": 2}
+  },
+  "productCarbonFootprintValue": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "H2"}
+  },
+  "stageSheetNames": {
+    "type": "TEXT",
+    "source": {
+      "type": "EXCEL_SHEET_NAMES",
+      "boundaryField": "systemBoundary",
+      "sheetCountByBoundary": {"CRADLE_TO_GATE": 4, "CRADLE_TO_GRAVE": 6}
+    }
+  },
+  "stageSheetNamesCount": {
+    "type": "TEXT",
+    "source": {
+      "type": "EXCEL_SHEET_NAMES",
+      "boundaryField": "systemBoundary",
+      "returnSheetCount": true,
+      "sheetCountByBoundary": {"CRADLE_TO_GATE": 4, "CRADLE_TO_GRAVE": 6}
+    }
+  },
+  "rawMaterialProductionRatio": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "B3"},
+    "format": {"type": "NUMBER", "scale": 2}
+  },
+  "rawMaterialTransportRatio": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "C3"},
+    "format": {"type": "NUMBER", "scale": 2}
+  },
+  "productProductionRatio": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "D3"},
+    "format": {"type": "NUMBER", "scale": 2}
+  },
+  "productTransportRatio": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "E3"},
+    "format": {"type": "NUMBER", "scale": 2}
+  },
+  "productUseRatio": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "F3"},
+    "format": {"type": "NUMBER", "scale": 2, "zeroAsInteger": true}
+  },
+  "wasteRecyclingRatio": {
+    "type": "TEXT",
+    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "G3"},
+    "format": {"type": "NUMBER", "scale": 2}
+  },
+  "rawMaterialConsumptionTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "原材料生产",
+      "columns": [{"column": "C"}, {"column": "E"}, {"column": "F"}]
+    }
+  },
+  "rawMaterialEmissionFactorTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "原材料生产",
+      "columns": [{"column": "C"}, {"column": "I"}, {"column": "J"}, {"column": "K"}]
+    }
+  },
+  "rawMaterialTransportActivityTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "原材料运输",
+      "columns": [{"column": "C"}, {"column": "I"}, {"column": "J"}]
+    }
+  },
+  "rawMaterialTransportFactorTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "原材料运输",
+      "columns": [{"column": "C"}, {"column": "M"}, {"column": "N"}, {"column": "O"}]
+    }
+  },
+  "productProductionActivityTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "产品生产",
+      "columns": [{"column": "C"}, {"column": "D"}, {"column": "E"}]
+    }
+  },
+  "productProductionFactorTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "产品生产",
+      "columns": [{"column": "C"}, {"column": "H"}, {"column": "I"}, {"column": "J"}]
+    }
+  },
+  "productTransportActivityTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "产品运输",
+      "columns": [{"column": "C"}, {"column": "I"}, {"column": "J"}]
+    }
+  },
+  "productTransportFactorTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "产品运输",
+      "columns": [{"column": "C"}, {"column": "M"}, {"column": "N"}, {"column": "O"}]
+    }
+  },
+  "productUseActivityTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "产品使用",
+      "columns": [{"column": "C"}, {"column": "D"}, {"column": "E"}]
+    }
+  },
+  "productUseFactorTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "产品使用",
+      "columns": [{"column": "C"}, {"column": "H"}, {"column": "I"}, {"column": "J"}]
+    }
+  },
+  "wasteRecyclingActivityTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "产品废弃回收",
+      "columns": [{"column": "C"}, {"column": "D"}, {"column": "E"}]
+    }
+  },
+  "wasteRecyclingFactorTable": {
+    "type": "TABLE",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "产品废弃回收",
+      "columns": [
+        {"column": "H", "format": {"type": "NUMBER", "scale": 2}},
+        {"column": "I"},
+        {"column": "J"}
+      ]
+    }
+  }
+}

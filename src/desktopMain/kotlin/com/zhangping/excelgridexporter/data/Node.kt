@@ -1,5 +1,8 @@
 package com.zhangping.excelgridexporter.data
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class Node(
     val type: NodeType,
 

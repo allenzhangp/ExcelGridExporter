@@ -5,38 +5,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import java.io.File
 import java.util.UUID
 
-/** 主要用能设备清单的一行 */
-data class EquipmentRow(
-    val id: String = java.util.UUID.randomUUID().toString(),
-    val equipmentName: String = "",
-    val equipmentModel: String = "",
-    val quantity: String = "",
-    val power: String = "",
-    val usageTime: String = "",
-)
-
-/**
- * 企业基本信息，用于导出 Word。
- * 包含公司名称、企业简介、产品信息、功能单元、系统边界、工艺流程图、设备清单等。
- */
-data class EnterpriseInfo(
-    val companyName: String = "",
-    val companyIntro: String = "",
-    val productName: String = "",
-    val productModel: String = "",
-    val functionalUnit: String = "",
-    val systemBoundary: String = "",
-    val carbonFootprintUnit: String = "",
-    val largestStage: String = "",
-    val secondLargestStage: String = "",
-    val processFlow: String = "",
-    val timeBoundary: String = "",
-    /** 工艺流程图本地文件路径，导出 Word 时读取并嵌入 */
-    val processFlowImagePath: String = "",
-    val equipmentList: List<EquipmentRow> = emptyList(),
-)
-
-/** Word 模版中的一条批注，用于「模版批注」Tab 展示 */
+/** Word 模版中的一条批注，用于批注展示 */
 data class TemplateComment(
     val id: String,
     val author: String,

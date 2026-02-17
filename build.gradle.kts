@@ -5,6 +5,7 @@ plugins {
     kotlin("multiplatform") version "2.2.20"
     id("org.jetbrains.compose") version "1.10.1"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.2.20"
 }
 
 kotlin {
@@ -22,6 +23,8 @@ kotlin {
                 implementation(compose.materialIconsExtended)
                 implementation("org.apache.poi:poi-ooxml:5.5.1")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+                implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+                implementation("org.jetbrains.skiko:skiko-awt")
             }
         }
 

@@ -1,8 +1,6 @@
 package com.zhangping.excelgridexporter.template
 
 import org.apache.poi.xwpf.usermodel.XWPFDocument
-import org.apache.poi.xwpf.usermodel.XWPFParagraph
-import org.apache.poi.xwpf.usermodel.XWPFTable
 import org.apache.xmlbeans.XmlCursor
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTP
@@ -88,20 +86,11 @@ object WordTemplateReader {
             }
         }
 
-        for (element in doc.getBodyElements()) {
-            when (element) {
-                is XWPFParagraph -> processParagraph(element.getCTP(), inTableCell = false)
-                is XWPFTable -> {
-                    for (row in element.rows) {
-                        for (cell in row.tableCells) {
-                            for (para in cell.paragraphs) {
-                                processParagraph(para.getCTP(), inTableCell = true)
-                            }
-                        }
-                    }
-                }
-                else -> { /* 如 XWPFSDT 等暂不处理 */ }
-            }
+        WordWalker.forEachParagraph(
+            doc = doc,
+            includeHeadersFooters = false,
+        ) { paragraph, inTableCell ->
+            processParagraph(paragraph.getCTP(), inTableCell = inTableCell)
         }
 
         return builders

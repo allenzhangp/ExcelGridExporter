@@ -35,6 +35,7 @@ object Strings {
     fun msgImportSuccess(path: String) = "导入成功：\n$path"
     fun msgImportFailure(error: String) = "导入失败：$error"
     const val msgExportNeedExcel = "请先导入一个包含数据的 Excel。"
+    const val msgExportNeedWordTemplate = "请先选择 Word 模版（第三步中「Word 模版」）。"
     const val msgExportNeedEnterprise = "企业基本信息未填写完整：\n- 公司名称、企业简介都需要填写。"
     fun msgExportSuccess(path: String, assetsPath: String) = "导出成功：\n$path\n图片已保存到：\n$assetsPath"
     fun msgExportFailure(error: String) = "导出失败：$error"
@@ -104,4 +105,25 @@ object Strings {
 
     /** 导出 Word 默认文件名前缀，后缀为时间戳 + .docx */
     fun defaultWordFileName(timestamp: String) = "export_$timestamp.docx"
+
+    // ---------- 向导步骤 ----------
+    const val wizardStep1Title = "第一步：表单配置"
+    const val wizardStep2Title = "第二步：导入 Excel"
+    const val wizardStep3Title = "第三步：预览与导出 Word"
+    const val wizardStep1Hint = "加载 fields_config.json，填写表单内容。支持从外部选择配置文件，选择后将记住路径。"
+    const val wizardStep2Hint = "导入 Excel 文件，查看并校验数据。"
+    const val wizardStep3Hint = "加载 nodes_config.json，预览将要导出的 Word 内容，确认后可导出。"
+    const val btnPrevStep = "上一步"
+    const val btnNextStep = "下一步"
+    const val btnExportWordStep = "导出 Word"
+    const val btnSelectFieldsConfig = "选择 fields_config.json"
+    const val btnSelectNodesConfig = "选择 nodes_config.json"
+    const val wizardFieldsConfigSource = "表单配置来源："
+    const val wizardNodesConfigSource = "节点配置来源："
+    const val wizardUsingBuiltIn = "（使用内置）"
+    const val wizardPreviewTitle = "导出预览"
+    const val wizardPreviewEmpty = "请先完成第一步、第二步并加载 nodes 配置。"
+    const val fileChooserFieldsConfig = "选择 fields_config.json"
+    const val fileChooserNodesConfig = "选择 nodes_config.json"
+    const val fileChooserJsonFilterDesc = "JSON (*.json)"
 }
