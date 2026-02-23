@@ -37,7 +37,9 @@ import org.apache.xmlbeans.XmlCursor
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTP
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.STJcTable
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth
 import javax.xml.namespace.QName
+import java.math.BigInteger
 
 object WordExporter {
     private val placeholderRegex = Regex("""\{\{(\w+)\}\}""")
@@ -429,7 +431,8 @@ object WordExporter {
             NodeType.TABLE -> {
                 val tableContent = resolveTableContent(node, schema, formValues, excelDocument)
                 if (tableContent != null) {
-                    return PreviewItem.Table(tableContent.first, tableContent.second)
+                    val (headers, rows) = applyTableIndexColumn(tableContent.first, tableContent.second, node)
+                    return PreviewItem.Table(headers, rows)
                 }
                 return PreviewItem.Text("（无表格数据）")
             }
@@ -491,8 +494,8 @@ object WordExporter {
         node: Node, schema: TemplateSchema?,
         formValues: FormValues, excelDocument: EditableTemplateDocument,
     ) {
-        val (headers, rows) = resolveTableContent(node, schema, formValues, excelDocument)
-            ?: return
+        val raw = resolveTableContent(node, schema, formValues, excelDocument) ?: return
+        val (headers, rows) = applyTableIndexColumn(raw.first, raw.second, node)
         try {
             val body = paragraph.part as? IBody ?: return
             // 先换行，再在段落后插入表格
@@ -505,6 +508,7 @@ object WordExporter {
                 }
                 val table = body.insertNewTbl(cursor)
                 setTableAlignmentCenter(table)
+                setTableWidthFull(table)
                 val colCount = (headers.size).coerceAtLeast(1)
                 val rowCount = (rows.size + 1).coerceAtLeast(1)
                 while (table.numberOfRows < rowCount) table.createRow()
@@ -533,6 +537,16 @@ object WordExporter {
             val tblPr = table.ctTbl.tblPr ?: table.ctTbl.addNewTblPr()
             val jc = tblPr.jc ?: tblPr.addNewJc()
             jc.setVal(STJcTable.CENTER)
+        }
+    }
+
+    /** 设置表格宽度为文档宽度（100%）。 */
+    private fun setTableWidthFull(table: XWPFTable) {
+        runCatching {
+            val tblPr = table.ctTbl.tblPr ?: table.ctTbl.addNewTblPr()
+            val tblW = tblPr.tblW ?: tblPr.addNewTblW()
+            tblW.setType(STTblWidth.PCT)
+            tblW.setW(BigInteger.valueOf(5000)) // 5000 * 1/50 = 100%
         }
     }
 
@@ -589,6 +603,18 @@ object WordExporter {
 
             SourceType.EXCEL_CELL, SourceType.EXCEL_SHEET_NAME, SourceType.EXCEL_SHEET_NAMES -> return null
         }
+    }
+
+    /** TABLE 默认加序号列；node.tableIndexColumn == false 时关闭。 */
+    private fun applyTableIndexColumn(
+        headers: List<String>,
+        rows: List<List<String>>,
+        node: Node,
+    ): Pair<List<String>, List<List<String>>> {
+        if (node.tableIndexColumn == false) return headers to rows
+        val newHeaders = listOf("序号") + headers
+        val newRows = rows.mapIndexed { i, row -> listOf("${i + 1}") + row }
+        return newHeaders to newRows
     }
 
     /**

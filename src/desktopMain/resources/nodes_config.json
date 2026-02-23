@@ -44,9 +44,7 @@
   },
   "mainEquipmentTable": {
     "type": "TABLE",
-    "source": {
-      "type": "FORM", "field": "mainEquipment"
-    }
+    "source": {"type": "FORM", "field": "mainEquipment"}
   },
   "maxStage": {
     "type": "TEXT",
@@ -74,7 +72,8 @@
   },
   "summaryA12H15Range": {
     "type": "TABLE",
-    "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "A12:H15"}
+    "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "A12:H15"},
+    "tableIndexColumn": false
   },
   "timeBoundary": {
     "type": "TEXT",
