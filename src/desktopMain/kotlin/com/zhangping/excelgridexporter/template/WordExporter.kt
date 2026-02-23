@@ -905,6 +905,7 @@ object WordExporter {
             FormatType.PERCENT -> {
                 val token = parseNumberToken(value) ?: return value
                 val percentValue = if (token.hadPercentSign) token.number else token.number * 100
+                if (percentValue == 0.0) return "0%";
                 return "%.${scale}f%%".format(percentValue)
             }
 

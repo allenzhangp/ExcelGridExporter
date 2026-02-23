@@ -127,32 +127,32 @@
   "rawMaterialProductionRatio": {
     "type": "TEXT",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "B3"},
-    "format": {"type": "NUMBER", "scale": 2}
+    "format": {"type": "PERCENT", "scale": 2}
   },
   "rawMaterialTransportRatio": {
     "type": "TEXT",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "C3"},
-    "format": {"type": "NUMBER", "scale": 2}
+    "format": {"type": "PERCENT", "scale": 2}
   },
   "productProductionRatio": {
     "type": "TEXT",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "D3"},
-    "format": {"type": "NUMBER", "scale": 2}
+    "format": {"type": "PERCENT", "scale": 2}
   },
   "productTransportRatio": {
     "type": "TEXT",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "E3"},
-    "format": {"type": "NUMBER", "scale": 2}
+    "format": {"type": "PERCENT", "scale": 2}
   },
   "productUseRatio": {
     "type": "TEXT",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "F3"},
-    "format": {"type": "NUMBER", "scale": 2, "zeroAsInteger": true}
+    "format": {"type": "PERCENT", "scale": 2}
   },
   "wasteRecyclingRatio": {
     "type": "TEXT",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "G3"},
-    "format": {"type": "NUMBER", "scale": 2}
+    "format": {"type": "PERCENT", "scale": 2}
   },
   "rawMaterialConsumptionTable": {
     "type": "TABLE",
