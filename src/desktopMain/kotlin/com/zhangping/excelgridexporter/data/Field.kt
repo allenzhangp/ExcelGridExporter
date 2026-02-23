@@ -10,4 +10,6 @@ data class Field(
     val type: String,
     val options: List<Option>? = null,
     val columns: List<Field>? = null,
+    /** type 为 text 时可选：输入框占位提示文案 */
+    val placeholder: String? = null,
 )

@@ -4,7 +4,7 @@
   "productName": {"label": "产品名称", "type": "text"},
   "productModel": {"label": "产品型号", "type": "text"},
   "functionalUnit": {"label": "功能单元/产品单元", "type": "text"},
-  "timeBoundary": {"label": "时间边界", "type": "text"},
+  "timeBoundary": {"label": "时间边界", "type": "text", "placeholder": "时间边界格式为\"202X年XX月XX日-202X年XX月XX日\"，不要写纯数字"},
   "systemBoundary": {
     "label": "系统边界", "type": "select",
     "options": [

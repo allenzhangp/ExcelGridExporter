@@ -108,6 +108,7 @@ fun EnterpriseInfoContent(
                             onValueChange = { onFormValuesChange(formValues.setText(fieldKey, it)) },
                             singleLine = !isMultiline,
                             minHeight = if (isMultiline) 120.dp else null,
+                            placeholder = field.placeholder,
                         )
                     }
                     "select" -> {
@@ -187,6 +188,7 @@ fun EnterpriseInfoContent(
                             value = formValues.getText(fieldKey),
                             onValueChange = { onFormValuesChange(formValues.setText(fieldKey, it)) },
                             singleLine = true,
+                            placeholder = field.placeholder,
                         )
                     }
                 }
@@ -203,7 +205,9 @@ private fun labelField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
     minHeight: androidx.compose.ui.unit.Dp? = null,
+    placeholder: String? = null,
 ) {
+    val placeholderText = placeholder ?: Strings.cellPlaceholderEmpty
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -222,7 +226,7 @@ private fun labelField(
             singleLine = singleLine,
             placeholder = {
                 Text(
-                    Strings.cellPlaceholderEmpty,
+                    placeholderText,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 )
             },
