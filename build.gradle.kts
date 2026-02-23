@@ -40,7 +40,9 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "com.zhangping.excelgridexporter.MainKt"
-
+        buildTypes.release.proguard {
+            isEnabled.set(false)
+        }
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe)
             packageName = "ExcelGridExporter"
