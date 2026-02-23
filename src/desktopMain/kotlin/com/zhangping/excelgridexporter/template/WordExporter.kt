@@ -619,7 +619,9 @@ object WordExporter {
                     ?: source.sheetCountByBoundary?.values?.maxOrNull()
                     ?: excelDocument.sheets.size
                 if (source.returnSheetCount) return count.toString()
-                return excelDocument.sheets.take(count).joinToString("、") { it.name.trim() }
+                val suffix = source.sheetNameSuffix.orEmpty()
+                val separator = source.sheetNamesSeparator ?: "、"
+                return excelDocument.sheets.take(count).joinToString(separator) { it.name.trim() + suffix }
             }
 
             SourceType.EXCEL_RANGE, SourceType.EXCEL_COLUMNS, SourceType.EXCEL_CELL -> {

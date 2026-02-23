@@ -110,7 +110,9 @@
     "source": {
       "type": "EXCEL_SHEET_NAMES",
       "boundaryField": "systemBoundary",
-      "sheetCountByBoundary": {"CRADLE_TO_GATE": 4, "CRADLE_TO_GRAVE": 6}
+      "sheetCountByBoundary": {"CRADLE_TO_GATE": 4, "CRADLE_TO_GRAVE": 6},
+      "sheetNameSuffix": "阶段",
+      "sheetNamesSeparator": "、"
     }
   },
   "stageSheetNamesCount": {

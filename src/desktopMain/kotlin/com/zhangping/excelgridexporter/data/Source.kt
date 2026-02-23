@@ -29,5 +29,13 @@ data class Source(
 
     /** EXCEL_SHEET_NAMES 为 true 时返回 sheet 个数（与 systemBoundary 对应，如 4 或 6），否则返回 sheet 名称列表 */
     @SerialName("returnSheetCount")
-    val returnSheetCount: Boolean = false
+    val returnSheetCount: Boolean = false,
+
+    /** EXCEL_SHEET_NAMES 可选：每个 sheet 名称后追加的后缀，如 "阶段" → "上游原材料生产" 变为 "上游原材料生产阶段" */
+    @SerialName("sheetNameSuffix")
+    val sheetNameSuffix: String? = null,
+
+    /** EXCEL_SHEET_NAMES 可选：多个 sheet 名称拼接时的分隔符，默认 "、" */
+    @SerialName("sheetNamesSeparator")
+    val sheetNamesSeparator: String? = null
 )
