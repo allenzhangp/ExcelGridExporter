@@ -86,15 +86,18 @@
   },
   "processFlowImageNode": {
     "type": "IMAGE",
-    "source": {"type": "FORM", "field": "processFlowImage"}
+    "source": {"type": "FORM", "field": "processFlowImage"},
+    "imageWidthCm": 12
   },
   "summaryPieChartNode": {
     "type": "IMAGE",
-    "source": {"type": "FORM", "field": "summaryPieChartImage"}
+    "source": {"type": "FORM", "field": "summaryPieChartImage"},
+    "imageWidthCm": 12
   },
   "summaryBarChartNode": {
     "type": "IMAGE",
-    "source": {"type": "FORM", "field": "summaryBarChartImage"}
+    "source": {"type": "FORM", "field": "summaryBarChartImage"},
+    "imageWidthCm": 12
   },
   "productUsageShare": {
     "type": "TEXT",

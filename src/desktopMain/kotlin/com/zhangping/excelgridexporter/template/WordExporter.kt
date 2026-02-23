@@ -12,18 +12,18 @@ import com.zhangping.excelgridexporter.data.SourceType
 import com.zhangping.excelgridexporter.data.Compute
 import com.zhangping.excelgridexporter.data.Format
 import com.zhangping.excelgridexporter.data.FormatType
+import com.zhangping.excelgridexporter.data.Style
 import com.zhangping.excelgridexporter.data.TemplateSchema
-import com.zhangping.excelgridexporter.template.PreviewItem
 import org.apache.poi.ss.usermodel.CellType
 import org.apache.poi.ss.usermodel.DataFormatter
 import org.apache.poi.ss.usermodel.FormulaError
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
+import org.apache.poi.common.usermodel.PictureType
+import org.apache.poi.poifs.filesystem.FileMagic
 import org.apache.poi.util.Units
-import org.apache.poi.xwpf.usermodel.Document
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment
 import org.apache.poi.xwpf.usermodel.XWPFParagraph
 import org.apache.poi.xwpf.usermodel.XWPFTable
-import org.apache.poi.xwpf.usermodel.XWPFTableCell
 import org.apache.poi.xwpf.usermodel.XWPFRun
 import org.apache.poi.xwpf.usermodel.XWPFDocument
 import org.apache.poi.xwpf.usermodel.IBody
@@ -265,15 +265,25 @@ object WordExporter {
                             ctr.addNewT().stringValue = ""
                         }
                         if (replacement.isNotBlank() && anchorParagraph != null) {
-                            addImageRun(anchorParagraph, replacement, node.style)
+                            addImageRun(anchorParagraph, replacement, node.style, node)
                         }
                     }
+
                     NodeType.TABLE -> {
                         // 批注锚点为 TABLE 时：不删除锚点，换行后在段落后插入表格
                         if (anchorParagraph != null) {
-                            insertTableAfterParagraph(doc, anchorParagraph, nodeId, node, schema, formValues, excelDocument)
+                            insertTableAfterParagraph(
+                                doc,
+                                anchorParagraph,
+                                nodeId,
+                                node,
+                                schema,
+                                formValues,
+                                excelDocument
+                            )
                         }
                     }
+
                     else -> {
                         // 文本类：第一个 run 写替换值，其余清空
                         runCursors.forEachIndexed { idx, c ->
@@ -288,10 +298,20 @@ object WordExporter {
             } else {
                 val paragraph = findParagraphContainingCommentReference(doc, commentId) ?: continue
                 when (node.type) {
-                    NodeType.TABLE -> insertTableAfterParagraph(doc, paragraph, nodeId, node, schema, formValues, excelDocument)
+                    NodeType.TABLE -> insertTableAfterParagraph(
+                        doc,
+                        paragraph,
+                        nodeId,
+                        node,
+                        schema,
+                        formValues,
+                        excelDocument
+                    )
+
                     NodeType.IMAGE -> if (replacement.isNotBlank()) {
                         replaceInParagraph(paragraph, mapOf(nodeId to replacement), nodes, doc)
                     } else Unit
+
                     else -> replaceInParagraph(paragraph, mapOf(nodeId to replacement), nodes, doc)
                 }
             }
@@ -828,6 +848,7 @@ object WordExporter {
                 }
                 return (compute.index ?: 0).coerceIn(0, (sorted.size - 1).coerceAtLeast(0))
             }
+
             else -> return 0
         }
     }
@@ -975,7 +996,7 @@ object WordExporter {
                 // 不删除锚点：保留占位符，换行后插入图片
                 paragraph.createRun().setText(fullText.substring(match.range.first, match.range.last + 1))
                 paragraph.createRun().addBreak()
-                addImageRun(paragraph, value, style)
+                addImageRun(paragraph, value, style, node)
                 lastEnd = match.range.last + 1
             } else {
                 // 文本占位符：先输出前面一段文字，再输出替换值（下面统一处理）
@@ -994,31 +1015,27 @@ object WordExporter {
         }
     }
 
-    private fun addImageRun(
-        paragraph: XWPFParagraph,
-        imagePath: String,
-        style: com.zhangping.excelgridexporter.data.Style?
-    ) {
+    /** 未配置 imageWidthCm 时图片默认宽度（厘米） */
+    private const val DEFAULT_IMAGE_WIDTH_CM = 12.0
+
+    private fun addImageRun(paragraph: XWPFParagraph, imagePath: String, style: Style?, node: Node? = null) {
         val imageFile = File(imagePath)
         if (!imageFile.exists()) return
         val bytes = imageFile.readBytes()
-        val ext = imageFile.extension.lowercase()
         val (w, h) = readImageSizeOrNull(bytes) ?: (800 to 600)
-        val maxW = 600
-        val scale = if (w > maxW) maxW.toDouble() / w else 1.0
-        val ew = (w * scale).toInt().coerceAtLeast(1)
-        val eh = (h * scale).toInt().coerceAtLeast(1)
+        val widthCm = node?.imageWidthCm?.takeIf { it > 0 } ?: DEFAULT_IMAGE_WIDTH_CM
+        val widthEmu = widthCm * Units.EMU_PER_CENTIMETER
+        val heightEmu = if (w > 0) widthEmu * h / w else widthEmu
+        val minHeightEmu = 0.1 * Units.EMU_PER_CENTIMETER
+        val (widthEmuFinal, heightEmuFinal) = widthEmu to heightEmu.coerceAtLeast(minHeightEmu)
+        val pictureType = runCatching {
+            PictureType.valueOf(FileMagic.valueOf(bytes))
+        }.getOrElse { PictureType.UNKNOWN }.takeIf { it != PictureType.UNKNOWN } ?: PictureType.PNG
         paragraph.createRun().addBreak()
         val run = paragraph.createRun()
         style?.let { applyStyle(run, it) }
         ByteArrayInputStream(bytes).use { input ->
-            run.addPicture(
-                input,
-                pictureTypeOf(ext),
-                imageFile.name,
-                Units.toEMU(ew.toDouble()),
-                Units.toEMU(eh.toDouble()),
-            )
+            run.addPicture(input, pictureType, imageFile.name, widthEmuFinal.toInt(), heightEmuFinal.toInt())
         }
     }
 
@@ -1087,20 +1104,22 @@ object WordExporter {
         val imageFile = File(imagePath)
         if (!imageFile.exists()) return
         val bytes = imageFile.readBytes()
-        val ext = imageFile.extension.lowercase()
         val (w, h) = readImageSizeOrNull(bytes) ?: (800 to 600)
         val maxW = 600
         val scale = if (w > maxW) maxW.toDouble() / w else 1.0
         val ew = (w * scale).toInt().coerceAtLeast(1)
         val eh = (h * scale).toInt().coerceAtLeast(1)
+        val pictureType = runCatching {
+            PictureType.valueOf(FileMagic.valueOf(bytes))
+        }.getOrElse { PictureType.UNKNOWN }.takeIf { it != PictureType.UNKNOWN } ?: PictureType.PNG
         val picRun = doc.createParagraph().createRun()
         ByteArrayInputStream(bytes).use { input ->
             picRun.addPicture(
                 input,
-                pictureTypeOf(ext),
+                pictureType,
                 imageFile.name,
-                Units.toEMU(ew.toDouble()),
-                Units.toEMU(eh.toDouble()),
+                Units.pixelToEMU(ew),
+                Units.pixelToEMU(eh),
             )
         }
         doc.createParagraph()
@@ -1160,19 +1179,6 @@ object WordExporter {
         }
 
         doc.createParagraph() // spacing
-    }
-
-    private fun pictureTypeOf(extension: String): Int {
-        return when (extension.lowercase()) {
-            "png" -> Document.PICTURE_TYPE_PNG
-            "jpg", "jpeg" -> Document.PICTURE_TYPE_JPEG
-            "gif" -> Document.PICTURE_TYPE_GIF
-            "bmp" -> Document.PICTURE_TYPE_BMP
-            "tiff", "tif" -> Document.PICTURE_TYPE_TIFF
-            "wmf" -> Document.PICTURE_TYPE_WMF
-            "emf" -> Document.PICTURE_TYPE_EMF
-            else -> Document.PICTURE_TYPE_PNG // 尽量兜底（多数情况 bytes 仍是 PNG）
-        }
     }
 
     private fun readImageSizeOrNull(bytes: ByteArray): Pair<Int, Int>? {
