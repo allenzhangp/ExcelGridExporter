@@ -51,7 +51,7 @@
   "maxStage": {
     "type": "TEXT",
     "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "B3:G3"},
-    "compute": {"type": "RANK", "order": "DESC", "index": 0, "nameRange": "B1:G1"}
+    "compute": {"type": "RANK", "order": "DESC", "index": 0}
   },
   "maxStageName": {
     "type": "TEXT",
@@ -61,7 +61,7 @@
   "secondStage": {
     "type": "TEXT",
     "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "B3:G3"},
-    "compute": {"type": "RANK", "order": "DESC", "index": 1, "nameRange": "B1:G1"}
+    "compute": {"type": "RANK", "order": "DESC", "index": 1}
   },
   "secondStageName": {
     "type": "TEXT",

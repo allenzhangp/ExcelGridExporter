@@ -679,8 +679,7 @@ object WordExporter {
                 if (compute != null) {
                     if (compute.returnColumnName && compute.nameRange != null && xlsxFile.exists()) {
                         val names = readRangeValuesFromXlsx(xlsxFile, sheetName, compute.nameRange)
-                        val idx = applyComputeIndex(values, compute)
-                        return names.getOrNull(idx)?.trim().orEmpty()
+                        return applyComputeReturnColumnName(values, names, compute)
                     }
                     return applyCompute(values, compute)
                 }
@@ -833,24 +832,25 @@ object WordExporter {
         }
     }
 
-    /** 对 RANK/MAX/MIN 返回排序后的取值索引（用于按索引取列名）。 */
-    private fun applyComputeIndex(values: List<String>, compute: Compute): Int {
-        val tokens = values.mapNotNull { v ->
+    /**
+     * returnColumnName 为 true 时：先对 source.range 的值排序，nameRange 与 range 一一对应，
+     * 故对 (values, names) 按 values 同序排序后取第 index 个 name。
+     */
+    private fun applyComputeReturnColumnName(values: List<String>, names: List<String>, compute: Compute): String {
+        if (compute.type != ComputeType.RANK && compute.type != ComputeType.MAX && compute.type != ComputeType.MIN) {
+            return names.getOrNull(compute.index ?: 0)?.trim().orEmpty()
+        }
+        val pairs = values.zip(names).mapNotNull { (v, name) ->
             val t = parseNumberToken(v) ?: return@mapNotNull null
-            v to t.number
+            Triple(v, t.number, name)
         }
-        when (compute.type) {
-            ComputeType.RANK, ComputeType.MAX, ComputeType.MIN -> {
-                val sorted = if (compute.order == SortOrder.DESC) {
-                    tokens.sortedByDescending { it.second }
-                } else {
-                    tokens.sortedBy { it.second }
-                }
-                return (compute.index ?: 0).coerceIn(0, (sorted.size - 1).coerceAtLeast(0))
-            }
-
-            else -> return 0
+        val sorted = if (compute.order == SortOrder.DESC) {
+            pairs.sortedByDescending { it.second }
+        } else {
+            pairs.sortedBy { it.second }
         }
+        val idx = (compute.index ?: 0).coerceIn(0, (sorted.size - 1).coerceAtLeast(0))
+        return sorted.getOrNull(idx)?.third?.trim().orEmpty()
     }
 
     /**
