@@ -1,9 +1,8 @@
 package com.zhangping.excelgridexporter.template
 
+import com.zhangping.excelgridexporter.Strings
 import com.zhangping.excelgridexporter.data.Capture
 import com.zhangping.excelgridexporter.data.ComputeType
-import com.zhangping.excelgridexporter.data.Field
-import com.zhangping.excelgridexporter.data.FieldsSchema
 import com.zhangping.excelgridexporter.data.FormValues
 import com.zhangping.excelgridexporter.data.Node
 import com.zhangping.excelgridexporter.data.NodeType
@@ -21,7 +20,6 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.apache.poi.common.usermodel.PictureType
 import org.apache.poi.poifs.filesystem.FileMagic
 import org.apache.poi.util.Units
-import org.apache.poi.xwpf.usermodel.ParagraphAlignment
 import org.apache.poi.xwpf.usermodel.XWPFParagraph
 import org.apache.poi.xwpf.usermodel.XWPFTable
 import org.apache.poi.xwpf.usermodel.XWPFRun
@@ -72,74 +70,14 @@ object WordExporter {
             XWPFDocument()
         }
 
-
         val nodes = schema?.nodes
-        if (wordTemplatePath != null && (nodes == null || nodes.isEmpty())) {
-            error("已选择 Word 模版，但 nodes 配置为空：请先加载/检查 nodes_config.json，并确保模板中的 {{nodeId}} 在 nodes 中有定义。")
+        if (wordTemplatePath == null || nodes == null || nodes.isEmpty()) {
+            error("已选择 Word 模版，但 nodes 配置为空：请先加载/检查 nodes_config.json，并确保模板中有节点。")
         }
-        if (wordTemplatePath != null && nodes != null && nodes.isNotEmpty()) {
-            // 先处理“批注锚点占位符”：把选中范围（如 {{nodeId}}）替换为值，并移除批注标记
-            replaceCommentAnchorsAndRemoveComments(docx, schema, nodes, formValues, document)
-            replacePlaceholders(docx, schema, nodes, formValues, document)
-            // 使用模版时不再在文档末尾追加“源 Excel”和 sheet 表格/图片
-        } else {
-            appendFormValuesBlock(docx, formValues, schema?.fieldsSchema)
-            docx.createParagraph()
-            val meta = docx.createParagraph().apply { alignment = ParagraphAlignment.LEFT }
-            meta.createRun().apply {
-                isBold = true
-                fontSize = 12
-                setText("源 Excel：${document.sourceFile.absolutePath}")
-            }
-            document.sheets.forEachIndexed { sheetIndex, sheet ->
-                docx.createParagraph().also { p ->
-                    p.alignment = ParagraphAlignment.LEFT
-                    val run = p.createRun()
-                    run.isBold = true
-                    run.fontSize = 16
-                    run.setText("${sheetIndex + 1}. ${sheet.name}")
-                }
-                exportSheetTable(docx, sheet)
-            }
-        }
-
-        // 导出最终文档：移除所有批注标记与批注内容，避免右侧出现 {{nodeId}} 标注气泡
-        // 不再统一删除所有批注：仅删除“已成功替换”的批注，未替换成功的批注保留在导出文档中便于排查
-
+        replaceCommentAnchorsAndRemoveComments(docx, schema, nodes, formValues, document)
         FileOutputStream(outputFile).use { out ->
             docx.write(out)
             out.flush()
-        }
-
-    }
-
-    /**
-     * 遍历文档正文与表格单元格中的段落，将占位符 {{nodeId}} 替换为 nodes 解析出的内容（文本/表格/图片）。
-     */
-    private fun replacePlaceholders(
-        doc: XWPFDocument,
-        schema: TemplateSchema?,
-        nodes: Map<String, Node>,
-        formValues: FormValues,
-        excelDocument: EditableTemplateDocument,
-    ) {
-        val replacements = nodes.mapValues { (nodeId, node) ->
-            resolveNodeValueAsString(nodeId, node, formValues, excelDocument, schema)
-        }
-        // 关键：正文 + 页眉/页脚都要替换，否则模板放在 header/footer 的 {{nodeId}} 会遗漏。
-        WordWalker.forEachParagraph(doc, includeHeadersFooters = true) { paragraph, _ ->
-            val paraText = paragraph.text?.trim().orEmpty()
-            val singleMatch = placeholderRegex.find(paraText)
-            val isSinglePlaceholder = singleMatch != null &&
-                    paraText == "{{${singleMatch.groupValues[1]}}}"
-            val nodeId = singleMatch?.groupValues?.get(1)
-            val node = if (nodeId != null) nodes[nodeId] else null
-            if (isSinglePlaceholder && node != null && node.type == NodeType.TABLE) {
-                // 不删除锚点：保留占位符，直接换行插入表格
-                insertTableAfterParagraph(doc, paragraph, nodeId!!, node, schema, formValues, excelDocument)
-            } else {
-                replaceInParagraph(paragraph, replacements, nodes, doc)
-            }
         }
     }
 
@@ -249,75 +187,55 @@ object WordExporter {
             val (nodeId, replacement) = nodeIdAndReplacement
             val node = nodes[nodeId] ?: continue
             val runCursors = captures[commentId]?.runCursors.orEmpty()
+            // 仅处理“选中占位符”的批注，无 run 锚点则不替换、不删批注
+            if (runCursors.isEmpty()) continue
 
-            if (runCursors.isNotEmpty()) {
-                val anchorCtp = runCursors.first().newCursor().use { cur ->
-                    cur.toParent()
-                    runCatching { cur.getObject() }.getOrNull() as? CTP
-                } ?: continue
-                val anchorParagraph = findParagraphByCtp(doc, anchorCtp)
+            val anchorCtp = runCursors.first().newCursor().use { cur ->
+                cur.toParent()
+                runCatching { cur.getObject() }.getOrNull() as? CTP
+            } ?: continue
+            val anchorParagraph = findParagraphByCtp(doc, anchorCtp)
 
-                when (node.type) {
-                    NodeType.IMAGE -> {
-                        // 批注锚点为 IMAGE 时：嵌入图片，不写路径文字
-                        runCursors.forEachIndexed { _, c ->
-                            val obj = runCatching { c.getObject() }.getOrNull()
-                            val ctr = obj as? CTR ?: return@forEachIndexed
-                            while (ctr.sizeOfTArray() > 0) ctr.removeT(0)
-                            ctr.addNewT().stringValue = ""
-                        }
-                        if (replacement.isNotBlank() && anchorParagraph != null) {
-                            addImageRun(anchorParagraph, replacement, node.style, node)
-                        }
+            when (node.type) {
+                NodeType.IMAGE -> {
+                    // 批注锚点为 IMAGE：清空占位符 run，换行后插入图片
+                    runCursors.forEachIndexed { _, c ->
+                        val obj = runCatching { c.getObject() }.getOrNull()
+                        val ctr = obj as? CTR ?: return@forEachIndexed
+                        while (ctr.sizeOfTArray() > 0) ctr.removeT(0)
+                        ctr.addNewT().stringValue = ""
                     }
-
-                    NodeType.TABLE -> {
-                        // 批注锚点为 TABLE 时：不删除锚点，换行后在段落后插入表格
-                        if (anchorParagraph != null) {
-                            insertTableAfterParagraph(
-                                doc,
-                                anchorParagraph,
-                                nodeId,
-                                node,
-                                schema,
-                                formValues,
-                                excelDocument
-                            )
-                        }
-                    }
-
-                    else -> {
-                        // 文本类：第一个 run 写替换值，其余清空
-                        runCursors.forEachIndexed { idx, c ->
-                            val obj = runCatching { c.getObject() }.getOrNull()
-                            val ctr = obj as? CTR ?: return@forEachIndexed
-                            while (ctr.sizeOfTArray() > 0) ctr.removeT(0)
-                            val t = ctr.addNewT()
-                            t.stringValue = if (idx == 0) replacement else ""
-                        }
+                    if (replacement.isNotBlank() && anchorParagraph != null) {
+                        anchorParagraph.createRun().addBreak()
+                        addImageRun(anchorParagraph, replacement, node)
                     }
                 }
-            } else {
-                val paragraph = findParagraphContainingCommentReference(doc, commentId) ?: continue
-                when (node.type) {
-                    NodeType.TABLE -> insertTableAfterParagraph(
-                        doc,
-                        paragraph,
-                        nodeId,
-                        node,
-                        schema,
-                        formValues,
-                        excelDocument
-                    )
 
-                    NodeType.IMAGE -> if (replacement.isNotBlank()) {
-                        replaceInParagraph(paragraph, mapOf(nodeId to replacement), nodes, doc)
-                    } else Unit
+                NodeType.TABLE -> {
+                    if (anchorParagraph != null) {
+                        insertTableAfterParagraph(
+                            doc,
+                            anchorParagraph,
+                            nodeId,
+                            node,
+                            schema,
+                            formValues,
+                            excelDocument
+                        )
+                    }
+                }
 
-                    else -> replaceInParagraph(paragraph, mapOf(nodeId to replacement), nodes, doc)
+                else -> {
+                    // 文本类：第一个 run 写替换值，其余清空
+                    runCursors.forEachIndexed { idx, c ->
+                        val obj = runCatching { c.getObject() }.getOrNull()
+                        val ctr = obj as? CTR ?: return@forEachIndexed
+                        while (ctr.sizeOfTArray() > 0) ctr.removeT(0)
+                        val t = ctr.addNewT()
+                        t.stringValue = if (idx == 0) replacement else ""
+                    }
                 }
             }
-            // 仅删除本批注：替换已成功，便于导出后通过残留批注排查未替换项
             removeCommentById(doc, commentId)
         }
     }
@@ -328,32 +246,6 @@ object WordExporter {
         WordWalker.forEachParagraph(doc, includeHeadersFooters = true) { paragraph, _ ->
             if (found != null) return@forEachParagraph
             if (paragraph.ctp === ctp) found = paragraph
-        }
-        return found
-    }
-
-    /**
-     * 在正文/页眉/页脚中查找包含指定批注 id 的 commentReference 的段落（用于无 run 锚点时的回退替换）。
-     */
-    private fun findParagraphContainingCommentReference(doc: XWPFDocument, commentId: String): XWPFParagraph? {
-        var found: XWPFParagraph? = null
-        WordWalker.forEachParagraph(doc, includeHeadersFooters = true) { paragraph, _ ->
-            if (found != null) return@forEachParagraph
-            val hasRef = paragraph.runs.any { run ->
-                run.ctr.newCursor().use { cur ->
-                    if (!cur.toFirstChild()) return@use false
-                    do {
-                        if (!cur.isStart) continue
-                        if (cur.name?.localPart == "commentReference" &&
-                            cur.getAttributeText(Q_ID)?.trim() == commentId
-                        ) {
-                            return@use true
-                        }
-                    } while (cur.toNextSibling())
-                    false
-                }
-            }
-            if (hasRef) found = paragraph
         }
         return found
     }
@@ -521,7 +413,7 @@ object WordExporter {
                     val tr = table.getRow(r + 1)
                     rowValues.forEachIndexed { c, text ->
                         val cell = tr.getCell(c) ?: tr.addNewTableCell()
-                        cell.text = text.ifBlank { "（空）" }
+                        cell.text = text.ifBlank { Strings.cellPlaceholderEmpty }
                     }
                     while (tr.tableCells.size < colCount) tr.addNewTableCell()
                 }
@@ -619,7 +511,7 @@ object WordExporter {
 
     /**
      * 根据 node.source 从 FormValues 或 Excel 解析出用于替换的字符串（TEXT 节点）。
-     * TABLE/IMAGE 节点在此返回占位说明，实际插入在 replaceInParagraph 中处理。
+     * TABLE/IMAGE 节点在此返回占位说明，实际插入在批注锚点替换（run 锚点）中处理。
      */
     private fun resolveNodeValueAsString(
         nodeId: String,
@@ -995,56 +887,10 @@ object WordExporter {
         return NumberToken(number = if (negative) -n else n, hadPercentSign = hadPercent)
     }
 
-    private fun replaceInParagraph(
-        paragraph: XWPFParagraph,
-        replacements: Map<String, String>,
-        nodes: Map<String, Node>,
-        doc: XWPFDocument,
-    ) {
-        val fullText = paragraph.text ?: return
-        if (!placeholderRegex.containsMatchIn(fullText)) return
-        val matches = placeholderRegex.findAll(fullText).toList()
-        if (matches.isEmpty()) return
-        val firstNodeId = matches.first().groupValues[1]
-        val firstNode = nodes[firstNodeId]
-        val style = firstNode?.style
-        clearParagraphRuns(paragraph)
-        var lastEnd = 0
-        for (match in matches) {
-            val nodeId = match.groupValues[1]
-            val value = replacements[nodeId].orEmpty()
-            val node = nodes[nodeId]
-            if (node?.type == NodeType.IMAGE && value.isNotBlank()) {
-                val textBefore = fullText.substring(lastEnd, match.range.first)
-                if (textBefore.isNotEmpty()) {
-                    paragraph.createRun().setText(textBefore)
-                }
-                // 不删除锚点：保留占位符，换行后插入图片
-                paragraph.createRun().setText(fullText.substring(match.range.first, match.range.last + 1))
-                paragraph.createRun().addBreak()
-                addImageRun(paragraph, value, style, node)
-                lastEnd = match.range.last + 1
-            } else {
-                // 文本占位符：先输出前面一段文字，再输出替换值（下面统一处理）
-                val textBefore = fullText.substring(lastEnd, match.range.first)
-                if (textBefore.isNotEmpty()) {
-                    paragraph.createRun().setText(textBefore)
-                }
-                val run = paragraph.createRun()
-                run.setText(value)
-                node?.style?.let { applyStyle(run, it) }
-                lastEnd = match.range.last + 1
-            }
-        }
-        if (lastEnd < fullText.length) {
-            paragraph.createRun().setText(fullText.substring(lastEnd))
-        }
-    }
-
     /** 未配置 imageWidthCm 时图片默认宽度（厘米） */
     private const val DEFAULT_IMAGE_WIDTH_CM = 12.0
 
-    private fun addImageRun(paragraph: XWPFParagraph, imagePath: String, style: Style?, node: Node? = null) {
+    private fun addImageRun(paragraph: XWPFParagraph, imagePath: String, node: Node? = null) {
         val imageFile = File(imagePath)
         if (!imageFile.exists()) return
         val bytes = imageFile.readBytes()
@@ -1057,154 +903,10 @@ object WordExporter {
         val pictureType = runCatching {
             PictureType.valueOf(FileMagic.valueOf(bytes))
         }.getOrElse { PictureType.UNKNOWN }.takeIf { it != PictureType.UNKNOWN } ?: PictureType.PNG
-        paragraph.createRun().addBreak()
         val run = paragraph.createRun()
-        style?.let { applyStyle(run, it) }
         ByteArrayInputStream(bytes).use { input ->
             run.addPicture(input, pictureType, imageFile.name, widthEmuFinal.toInt(), heightEmuFinal.toInt())
         }
-    }
-
-    private fun clearParagraphRuns(paragraph: XWPFParagraph) {
-        while (paragraph.runs.isNotEmpty()) {
-            paragraph.removeRun(0)
-        }
-    }
-
-    private fun applyStyle(run: XWPFRun, style: com.zhangping.excelgridexporter.data.Style) {
-        style.fontSize?.let { run.fontSize = it }
-        style.bold?.let { run.isBold = it }
-    }
-
-    /**
-     * 无 Word 模版时：按 fieldsSchema 顺序追加表单内容（文本/下拉/图片/表格）。
-     */
-    private fun appendFormValuesBlock(
-        doc: XWPFDocument,
-        formValues: FormValues,
-        fieldsSchema: FieldsSchema?
-    ) {
-        val fields = fieldsSchema?.fields ?: return
-        doc.createParagraph().apply {
-            alignment = ParagraphAlignment.LEFT
-        }.createRun().apply {
-            isBold = true
-            fontSize = 16
-            setText("表单信息")
-        }
-        fields.forEach { (fieldKey, field) ->
-            when (field.type) {
-                "text" -> appendLabeled(doc, field.label, formValues.getText(fieldKey))
-                "select" -> {
-                    val raw = formValues.getText(fieldKey)
-                    val label = field.options?.find { it.value == raw }?.label ?: raw
-                    appendLabeled(doc, field.label, label)
-                }
-
-                "image" -> {
-                    val path = formValues.getImagePath(fieldKey)
-                    if (path.isNotBlank()) {
-                        doc.createParagraph().createRun().apply {
-                            isBold = true
-                            setText("${field.label}：")
-                        }
-                        appendImageFromPath(doc, path)
-                    }
-                }
-
-                "table" -> appendFormTable(
-                    doc,
-                    field.label,
-                    field.columns,
-                    formValues.getTable(fieldKey)
-                )
-
-                else -> appendLabeled(doc, field.label, formValues.getText(fieldKey))
-            }
-        }
-        doc.createParagraph()
-    }
-
-    private fun appendImageFromPath(doc: XWPFDocument, imagePath: String) {
-        if (imagePath.isBlank()) return
-        val imageFile = File(imagePath)
-        if (!imageFile.exists()) return
-        val bytes = imageFile.readBytes()
-        val (w, h) = readImageSizeOrNull(bytes) ?: (800 to 600)
-        val maxW = 600
-        val scale = if (w > maxW) maxW.toDouble() / w else 1.0
-        val ew = (w * scale).toInt().coerceAtLeast(1)
-        val eh = (h * scale).toInt().coerceAtLeast(1)
-        val pictureType = runCatching {
-            PictureType.valueOf(FileMagic.valueOf(bytes))
-        }.getOrElse { PictureType.UNKNOWN }.takeIf { it != PictureType.UNKNOWN } ?: PictureType.PNG
-        val picRun = doc.createParagraph().createRun()
-        ByteArrayInputStream(bytes).use { input ->
-            picRun.addPicture(
-                input,
-                pictureType,
-                imageFile.name,
-                Units.pixelToEMU(ew),
-                Units.pixelToEMU(eh),
-            )
-        }
-        doc.createParagraph()
-    }
-
-    private fun appendFormTable(
-        doc: XWPFDocument,
-        title: String,
-        columns: List<Field>?,
-        rows: List<Map<String, String>>
-    ) {
-        val cols = columns ?: return
-        if (cols.isEmpty() || rows.isEmpty()) return
-        doc.createParagraph().createRun().apply {
-            isBold = true
-            setText("$title：")
-        }
-        val headers = cols.map { it.label }
-        val colCount = headers.size.coerceAtLeast(1)
-        val rowCount = rows.size + 1
-        val table = doc.createTable(rowCount.coerceAtLeast(1), colCount)
-        val headerRow = table.getRow(0)
-        headers.forEachIndexed { c, text -> headerRow.getCell(c).setText(text) }
-        rows.forEachIndexed { r, rowMap ->
-            val tr = table.getRow(r + 1)
-            cols.forEachIndexed { c, col ->
-                val cell = tr.getCell(c)
-                val key = col.key ?: col.label
-                cell.setText(rowMap[key].orEmpty().ifBlank { "（空）" })
-            }
-        }
-        doc.createParagraph()
-    }
-
-    private fun exportSheetTable(doc: XWPFDocument, sheet: EditableTemplateSheet) {
-        if (sheet.columns.isEmpty()) {
-            doc.createParagraph().createRun().setText("（无表格数据）")
-            return
-        }
-
-        val rowCount = sheet.rows.size + 1
-        val colCount = sheet.columns.size
-        val table = doc.createTable(rowCount.coerceAtLeast(1), colCount.coerceAtLeast(1))
-
-        // header
-        val header = table.getRow(0)
-        for (c in 0 until colCount) {
-            header.getCell(c).setText(sheet.columns[c])
-        }
-
-        // body
-        sheet.rows.forEachIndexed { idx, row ->
-            val tr = table.getRow(idx + 1)
-            for (c in 0 until colCount) {
-                tr.getCell(c).setText(row.values.getOrNull(c).orEmpty())
-            }
-        }
-
-        doc.createParagraph() // spacing
     }
 
     private fun readImageSizeOrNull(bytes: ByteArray): Pair<Int, Int>? {
@@ -1213,16 +915,5 @@ object WordExporter {
         }
         return img.width to img.height
     }
-
-    private fun appendLabeled(doc: XWPFDocument, label: String, value: String) {
-        doc.createParagraph().createRun().apply {
-            isBold = true
-            setText("$label：")
-        }
-        doc.createParagraph().createRun().setText(value.ifBlank { "（未填写）" })
-    }
-
-    private fun sanitizeForFileName(raw: String): String =
-        raw.replace(Regex("""[\\/:*?"<>|]"""), "_").take(80)
 }
 
