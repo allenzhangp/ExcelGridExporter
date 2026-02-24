@@ -1,114 +1,110 @@
 {
-  "companyNameCover": {
-    "type": "TEXT",
-    "source": {"type": "FORM", "field": "companyName"},
-    "style": {"fontSize": 26, "bold": true}
-  },
-  "productNameCover": {
-    "type": "TEXT",
-    "source": {"type": "FORM", "field": "productName"},
-    "style": {"fontSize": 26, "bold": true}
-  },
-  "productModelCover": {
-    "type": "TEXT",
-    "source": {"type": "FORM", "field": "productModel"},
-    "style": {"fontSize": 26, "bold": true}
-  },
   "companyName": {
     "type": "TEXT",
+    "desc": "公司名称",
     "source": {"type": "FORM", "field": "companyName"}
   },
   "productName": {
     "type": "TEXT",
+    "desc": "产品名称",
     "source": {"type": "FORM", "field": "productName"}
   },
   "productModel": {
     "type": "TEXT",
+    "desc": "产品型号",
     "source": {"type": "FORM", "field": "productModel"}
   },
   "carbonFootprintUnitText": {
     "type": "TEXT",
+    "desc": "碳足迹单位（有时候是t或者g）",
     "source": {"type": "FORM", "field": "carbonFootprintUnit"}
   },
   "systemBoundaryText": {
     "type": "TEXT",
+    "desc": "系统边界",
     "source": {"type": "FORM", "field": "systemBoundary"}
   },
   "functionalUnit": {
     "type": "TEXT",
+    "desc": "功能单元/产品单元",
     "source": {"type": "FORM", "field": "functionalUnit"}
   },
   "companyIntro": {
     "type": "TEXT",
+    "desc": "企业简介",
     "source": {"type": "FORM", "field": "companyIntro"}
   },
   "mainEquipmentTable": {
     "type": "TABLE",
+    "desc": "表2.2 主要用能设备清单",
     "source": {"type": "FORM", "field": "mainEquipment"}
   },
   "maxStage": {
     "type": "TEXT",
+    "desc": "占比最大的占比值",
     "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "B3:G3"},
     "compute": {"type": "RANK", "order": "DESC", "index": 0}
   },
   "maxStageName": {
     "type": "TEXT",
+    "desc": "占比最大的阶段",
     "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "B3:G3"},
     "compute": {"type": "RANK", "order": "DESC", "index": 0, "nameRange": "B1:G1", "returnColumnName": true}
   },
   "secondStage": {
     "type": "TEXT",
+    "desc": "占比最大的占比值",
     "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "B3:G3"},
     "compute": {"type": "RANK", "order": "DESC", "index": 1}
   },
   "secondStageName": {
     "type": "TEXT",
+    "desc": "占比第二的阶段",
     "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "B3:G3"},
     "compute": {"type": "RANK", "order": "DESC", "index": 1, "nameRange": "B1:G1", "returnColumnName": true}
   },
   "summaryA1H3Range": {
     "type": "TABLE",
+    "desc": "表5.1 产品碳足迹评价结果",
     "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "A1:H3"}
   },
   "summaryA12H15Range": {
     "type": "TABLE",
+    "desc": "表6.1 生命周期评价数据质量等级结果",
     "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "A12:H15"},
     "tableIndexColumn": false
   },
   "timeBoundary": {
     "type": "TEXT",
+    "desc": "时间边界",
     "source": {"type": "FORM", "field": "timeBoundary"}
   },
   "processFlow": {
     "type": "TEXT",
+    "desc": "工艺流程",
     "source": {"type": "FORM", "field": "processFlow"}
   },
   "processFlowImageNode": {
     "type": "IMAGE",
+    "desc": "工艺流程图",
     "source": {"type": "FORM", "field": "processFlowImage"},
-    "imageWidthCm": 12
-  },
-  "summaryPieChartNode": {
-    "type": "IMAGE",
-    "source": {"type": "FORM", "field": "summaryPieChartImage"},
     "imageWidthCm": 12
   },
   "summaryBarChartNode": {
     "type": "IMAGE",
+    "desc": "图5.1 产品碳足迹评价结果",
     "source": {"type": "FORM", "field": "summaryBarChartImage"},
     "imageWidthCm": 12
   },
-  "productUsageShare": {
-    "type": "TEXT",
-    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "F3"},
-    "format": {"type": "NUMBER", "scale": 2}
-  },
-  "productCarbonFootprintValue": {
-    "type": "TEXT",
-    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "H2"}
+  "summaryPieChartNode": {
+    "type": "IMAGE",
+    "desc": "图5.2 产品碳足迹贡献情况分布图",
+    "source": {"type": "FORM", "field": "summaryPieChartImage"},
+    "imageWidthCm": 12
   },
   "stageSheetNames": {
     "type": "TEXT",
+    "desc": "表中6个sheet的名称；若系统边界为“从摇篮到大门”，则只包含前4个阶段",
     "source": {
       "type": "EXCEL_SHEET_NAMES",
       "boundaryField": "systemBoundary",
@@ -119,6 +115,7 @@
   },
   "stageSheetNamesCount": {
     "type": "TEXT",
+    "desc": "阶段数",
     "source": {
       "type": "EXCEL_SHEET_NAMES",
       "boundaryField": "systemBoundary",
@@ -126,133 +123,206 @@
       "sheetCountByBoundary": {"CRADLE_TO_GATE": 4, "CRADLE_TO_GRAVE": 6}
     }
   },
+  "productCarbonFootprintValue": {
+    "type": "TEXT",
+    "desc": "产品碳足迹数值",
+    "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "H2"}
+  },
   "rawMaterialProductionRatio": {
     "type": "TEXT",
+    "desc": "原材料生产占比",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "B3"},
     "format": {"type": "PERCENT", "scale": 2}
   },
   "rawMaterialTransportRatio": {
     "type": "TEXT",
+    "desc": "原材料运输占比",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "C3"},
     "format": {"type": "PERCENT", "scale": 2}
   },
   "productProductionRatio": {
     "type": "TEXT",
+    "desc": "产品生产占比",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "D3"},
     "format": {"type": "PERCENT", "scale": 2}
   },
   "productTransportRatio": {
     "type": "TEXT",
+    "desc": "产品运输占比",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "E3"},
     "format": {"type": "PERCENT", "scale": 2}
   },
   "productUseRatio": {
     "type": "TEXT",
+    "desc": "排放量占比",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "F3"},
     "format": {"type": "PERCENT", "scale": 2}
   },
   "wasteRecyclingRatio": {
     "type": "TEXT",
+    "desc": "产品废弃回收占比",
     "source": {"type": "EXCEL_CELL", "sheet": "汇总", "cell": "G3"},
     "format": {"type": "PERCENT", "scale": 2}
   },
   "rawMaterialConsumptionTable": {
     "type": "TABLE",
+    "desc": "表4.1 原材料及辅料消耗量",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "原材料生产",
-      "columns": [{"column": "C"}, {"column": "E"}, {"column": "F"}]
+      "columns": [
+        {"column": "C", "columnName": "原辅材料"},
+        {"column": "E", "columnName": "活动数据"},
+        {"column": "F", "columnName": "单位"}
+      ]
     }
   },
   "rawMaterialEmissionFactorTable": {
     "type": "TABLE",
+    "desc": "表4.2 原材料及辅料排放因子",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "原材料生产",
-      "columns": [{"column": "C"}, {"column": "I"}, {"column": "J"}, {"column": "K"}]
+      "columns": [
+        {"column": "C", "columnName": "原辅材料"},
+        {"column": "I", "columnName": "排放因子"},
+        {"column": "J", "columnName": "单位"},
+        {"column": "K", "columnName": "来源"}
+      ]
     }
   },
   "rawMaterialTransportActivityTable": {
     "type": "TABLE",
+    "desc": "表4.3 原辅材料运输活动水平",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "原材料运输",
-      "columns": [{"column": "C"}, {"column": "I"}, {"column": "J"}]
+      "columns": [
+        {"column": "C", "columnName": "原辅材料"},
+        {"column": "I", "columnName": "活动数据"},
+        {"column": "J", "columnName": "单位"}
+      ]
     }
   },
   "rawMaterialTransportFactorTable": {
     "type": "TABLE",
+    "desc": "表4.4 原辅材料运输排放因子",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "原材料运输",
-      "columns": [{"column": "C"}, {"column": "M"}, {"column": "N"}, {"column": "O"}]
+      "columns": [
+        {"column": "C", "columnName": "原辅材料"},
+        {"column": "M", "columnName": "排放因子"},
+        {"column": "N", "columnName": "单位"},
+        {"column": "O", "columnName": "来源"}
+      ]
     }
   },
   "productProductionActivityTable": {
     "type": "TABLE",
+    "desc": "表4.5 产品生产阶段活动水平",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "产品生产",
-      "columns": [{"column": "C"}, {"column": "D"}, {"column": "E"}]
+      "columns": [
+        {"column": "C", "columnName": "原辅材料"},
+        {"column": "D", "columnName": "活动水平"},
+        {"column": "E", "columnName": "单位"}
+      ]
     }
   },
   "productProductionFactorTable": {
     "type": "TABLE",
+    "desc": "表4.6 产品生产阶段排放因子",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "产品生产",
-      "columns": [{"column": "C"}, {"column": "H"}, {"column": "I"}, {"column": "J"}]
+      "columns": [
+        {"column": "C", "columnName": "能源"},
+        {"column": "H", "columnName": "排放因子"},
+        {"column": "I", "columnName": "单位"},
+        {"column": "J", "columnName": "来源"}
+      ]
     }
   },
   "productTransportActivityTable": {
     "type": "TABLE",
+    "desc": "表4.7 产品运输阶段活动水平",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "产品运输",
-      "columns": [{"column": "C"}, {"column": "I"}, {"column": "J"}]
+      "columns": [
+        {"column": "C", "columnName": "产品"},
+        {"column": "I", "columnName": "活动水平"},
+        {"column": "J", "columnName": "单位"}
+      ]
     }
   },
   "productTransportFactorTable": {
     "type": "TABLE",
+    "desc": "4.8 产品运输阶段排放因子",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "产品运输",
-      "columns": [{"column": "C"}, {"column": "M"}, {"column": "N"}, {"column": "O"}]
+      "columns": [
+        {"column": "C", "columnName": "产品"},
+        {"column": "M", "columnName": "排放因子"},
+        {"column": "N", "columnName": "单位"},
+        {"column": "O", "columnName": "来源"}
+      ]
     }
   },
   "productUseActivityTable": {
     "type": "TABLE",
+    "desc": "表4.9 产品使用阶段活动水平",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "产品使用",
-      "columns": [{"column": "C"}, {"column": "D"}, {"column": "E"}]
+      "columns": [
+        {"column": "C", "columnName": "能源类型"},
+        {"column": "D", "columnName": "活动水平"},
+        {"column": "E", "columnName": "单位"}
+      ]
     }
   },
   "productUseFactorTable": {
     "type": "TABLE",
+    "desc": "表4.10 产品使用阶段排放因子",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "产品使用",
-      "columns": [{"column": "C"}, {"column": "H"}, {"column": "I"}, {"column": "J"}]
+      "columns": [
+        {"column": "C", "columnName": "能源类型"},
+        {"column": "H", "columnName": "排放因子"},
+        {"column": "I", "columnName": "单位"},
+        {"column": "J", "columnName": "来源"}
+      ]
     }
   },
   "wasteRecyclingActivityTable": {
     "type": "TABLE",
-    "source": {
-      "type": "EXCEL_COLUMNS",
-      "sheet": "产品废弃回收",
-      "columns": [{"column": "C"}, {"column": "D"}, {"column": "E"}]
-    }
-  },
-  "wasteRecyclingFactorTable": {
-    "type": "TABLE",
+    "desc": "表4.11 产品废弃回收阶段活动水平",
     "source": {
       "type": "EXCEL_COLUMNS",
       "sheet": "产品废弃回收",
       "columns": [
-        {"column": "H", "format": {"type": "NUMBER", "scale": 2}},
-        {"column": "I"},
-        {"column": "J"}
+        {"column": "C", "columnName": "可回收原材料"},
+        {"column": "D", "columnName": "活动水平"},
+        {"column": "E", "columnName": "单位"}
+      ]
+    }
+  },
+  "wasteRecyclingFactorTable": {
+    "type": "TABLE",
+    "desc": "表4.12 产品废弃回收阶段排放因子",
+    "source": {
+      "type": "EXCEL_COLUMNS",
+      "sheet": "产品废弃回收",
+      "columns": [
+        {"column": "C", "columnName": "原辅材料"},
+        {"column": "H", "format": {"type": "NUMBER", "scale": 2}, "columnName": "排放因子"},
+        {"column": "I", "columnName": "单位"},
+        {"column": "J", "columnName": "数据来源"}
       ]
     }
   }

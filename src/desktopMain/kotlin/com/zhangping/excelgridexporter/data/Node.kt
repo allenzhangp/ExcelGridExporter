@@ -21,5 +21,6 @@ data class Node(
 
     /** TABLE 节点可选：是否显示序号列，默认 true；设为 false 可关闭 */
     @SerialName("tableIndexColumn")
-    val tableIndexColumn: Boolean? = null
+    val tableIndexColumn: Boolean? = null,
+    val desc: String? = null
 )
