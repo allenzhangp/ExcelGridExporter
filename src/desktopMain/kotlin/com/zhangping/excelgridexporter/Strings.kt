@@ -9,13 +9,9 @@ object Strings {
     const val appTitle = "ExcelGridExporter"
 
     // ---------- 按钮 ----------
-    const val btnClearData = "清空数据"
     const val btnImportExcel = "导入Excel"
     const val btnImporting = "导入中…"
-    const val btnExportWord = "导出Word"
     const val btnExporting = "导出中…"
-    const val btnConfirm = "确认"
-    const val btnCancel = "取消"
     const val btnOk = "知道了"
 
     // ---------- 对话框 ----------

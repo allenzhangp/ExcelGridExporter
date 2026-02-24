@@ -66,7 +66,8 @@
   "summaryA1H3Range": {
     "type": "TABLE",
     "desc": "表5.1 产品碳足迹评价结果",
-    "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "A1:H3"}
+    "source": {"type": "EXCEL_RANGE", "sheet": "汇总", "range": "A1:H3"},
+    "tableIndexColumn": false
   },
   "summaryA12H15Range": {
     "type": "TABLE",
