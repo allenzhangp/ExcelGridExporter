@@ -89,19 +89,22 @@
     "type": "IMAGE",
     "desc": "工艺流程图",
     "source": {"type": "FORM", "field": "processFlowImage"},
-    "imageWidthCm": 12
+    "imageWidthCm": 12,
+    "insertDirection": "above"
   },
   "summaryBarChartNode": {
     "type": "IMAGE",
     "desc": "图5.1 产品碳足迹评价结果",
     "source": {"type": "FORM", "field": "summaryBarChartImage"},
-    "imageWidthCm": 12
+    "imageWidthCm": 12,
+    "insertDirection": "above"
   },
   "summaryPieChartNode": {
     "type": "IMAGE",
     "desc": "图5.2 产品碳足迹贡献情况分布图",
     "source": {"type": "FORM", "field": "summaryPieChartImage"},
-    "imageWidthCm": 12
+    "imageWidthCm": 12,
+    "insertDirection": "above"
   },
   "stageSheetNames": {
     "type": "TEXT",

@@ -23,5 +23,9 @@ data class Node(
     @SerialName("tableIndexColumn")
     val tableIndexColumn: Boolean? = null,
 
+    /** TABLE/IMAGE 节点可选：批注锚点处插入方向，默认 below。 */
+    @SerialName("insertDirection")
+    val insertDirection: InsertDirection? = null,
+
     val desc: String? = null
 )

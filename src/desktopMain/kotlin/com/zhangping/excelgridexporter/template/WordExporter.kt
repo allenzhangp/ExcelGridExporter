@@ -4,6 +4,7 @@ import com.zhangping.excelgridexporter.Strings
 import com.zhangping.excelgridexporter.data.Capture
 import com.zhangping.excelgridexporter.data.ComputeType
 import com.zhangping.excelgridexporter.data.FormValues
+import com.zhangping.excelgridexporter.data.InsertDirection
 import com.zhangping.excelgridexporter.data.Node
 import com.zhangping.excelgridexporter.data.NodeType
 import com.zhangping.excelgridexporter.data.SortOrder
@@ -11,7 +12,6 @@ import com.zhangping.excelgridexporter.data.SourceType
 import com.zhangping.excelgridexporter.data.Compute
 import com.zhangping.excelgridexporter.data.Format
 import com.zhangping.excelgridexporter.data.FormatType
-import com.zhangping.excelgridexporter.data.Style
 import com.zhangping.excelgridexporter.data.TemplateSchema
 import org.apache.poi.ss.usermodel.CellType
 import org.apache.poi.ss.usermodel.DataFormatter
@@ -24,9 +24,9 @@ import org.apache.poi.ss.usermodel.FormulaEvaluator
 import org.apache.poi.util.Units
 import org.apache.poi.xwpf.usermodel.XWPFParagraph
 import org.apache.poi.xwpf.usermodel.XWPFTable
-import org.apache.poi.xwpf.usermodel.XWPFRun
 import org.apache.poi.xwpf.usermodel.XWPFDocument
 import org.apache.poi.xwpf.usermodel.IBody
+import org.apache.poi.xwpf.usermodel.ParagraphAlignment
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -40,6 +40,7 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.STJcTable
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth
 import javax.xml.namespace.QName
 import java.math.BigInteger
+import kotlin.use
 
 object WordExporter {
     private val placeholderRegex = Regex("""\{\{(\w+)\}\}""")
@@ -200,31 +201,11 @@ object WordExporter {
 
             when (node.type) {
                 NodeType.IMAGE -> {
-                    // 批注锚点为 IMAGE：清空占位符 run，换行后插入图片
-                    runCursors.forEachIndexed { _, c ->
-                        val obj = runCatching { c.getObject() }.getOrNull()
-                        val ctr = obj as? CTR ?: return@forEachIndexed
-                        while (ctr.sizeOfTArray() > 0) ctr.removeT(0)
-                        ctr.addNewT().stringValue = ""
-                    }
-                    if (replacement.isNotBlank() && anchorParagraph != null) {
-                        anchorParagraph.createRun().addBreak()
-                        addImageRun(anchorParagraph, replacement, node)
-                    }
+                    if (!insertImageToWord(anchorParagraph, replacement, node)) continue
                 }
 
                 NodeType.TABLE -> {
-                    if (anchorParagraph != null) {
-                        insertTableAfterParagraph(
-                            doc,
-                            anchorParagraph,
-                            nodeId,
-                            node,
-                            schema,
-                            formValues,
-                            excelDocument
-                        )
-                    }
+                    if (!insertTableToWord(anchorParagraph, node, schema, formValues, excelDocument)) continue
                 }
 
                 else -> {
@@ -380,26 +361,85 @@ object WordExporter {
         return options.find { it.value == value }?.label ?: value
     }
 
+    /** 节点未配置 insertDirection 或为 BELOW 时视为向下插入。 */
+    private fun isInsertBelow(node: Node): Boolean =
+        (node.insertDirection ?: InsertDirection.BELOW) == InsertDirection.BELOW
+
     /**
-     * 在段落后换行插入表格（用于 TABLE 节点占位符）。不删除批注锚点，仅在其后换行再插表。
+     * 批注锚点为 IMAGE 时：清空占位符 run，再按 insertDirection 在锚点段上/下插入图片。
+     * @return true 表示已插入图片（调用方可删批注），false 表示跳过本条批注（不删批注）。
      */
-    private fun insertTableAfterParagraph(
-        doc: XWPFDocument, paragraph: XWPFParagraph, nodeId: String,
-        node: Node, schema: TemplateSchema?,
-        formValues: FormValues, excelDocument: EditableTemplateDocument,
+    private fun insertImageToWord(anchorParagraph: XWPFParagraph?, replacement: String, node: Node): Boolean {
+        if (anchorParagraph == null || replacement.isBlank()) return false
+        return if (isInsertBelow(node)) {
+            anchorParagraph.createRun().addCarriageReturn()
+            addImageRun(anchorParagraph, replacement, node)
+            true
+        } else {
+            val body = anchorParagraph.part as? IBody ?: return false
+            val newPara = anchorParagraph.ctp.newCursor().use { cursor ->
+                body.insertNewParagraph(cursor)
+            } ?: return false
+            addImageRun(newPara, replacement, node)
+            true
+        }
+    }
+
+    /**
+     * 批注锚点为 TABLE 时：按 insertDirection 确定目标段落后，在该段前插入表格。
+     * @return true 表示已插入表格（调用方可删批注），false 表示跳过本条批注（不删批注）。
+     */
+    private fun insertTableToWord(
+        anchorParagraph: XWPFParagraph?,
+        node: Node,
+        schema: TemplateSchema?,
+        formValues: FormValues,
+        excelDocument: EditableTemplateDocument,
+    ): Boolean {
+        if (anchorParagraph == null) return false
+        val targetParagraph = if (isInsertBelow(node)) {
+            getOrCreateParagraphAfter(anchorParagraph)
+        } else anchorParagraph
+        if (targetParagraph == null) return false
+        insertTableAtParagraph(targetParagraph, node, schema, formValues, excelDocument)
+        return true
+    }
+
+    /**
+     * 获取紧接在给定段落后的段落；若不存在则在该段落后插入新段落并返回。
+     * 用于“向下插入”时确定表格应插入在谁之前（传入的 paragraph 即为该“下一段”）。
+     */
+    private fun getOrCreateParagraphAfter(paragraph: XWPFParagraph): XWPFParagraph? {
+        val body = paragraph.part as? IBody ?: return null
+        val elements = body.bodyElements
+        val idx = elements.indexOf(paragraph)
+        if (idx < 0) return null
+        val nextParagraph = elements.drop(idx + 1).filterIsInstance<XWPFParagraph>().firstOrNull()
+        if (nextParagraph != null) return nextParagraph
+        return paragraph.ctp.newCursor().use { cur ->
+            if (cur.toNextSibling()) body.insertNewParagraph(cur)
+            else {
+                cur.toEndToken()
+                body.insertNewParagraph(cur)
+            }
+        }
+    }
+
+    /**
+     * 在给定段落之前插入表格（不负责换行与目标段落选择，由调用方保证传入的 paragraph 即为插入位置前的段落）。
+     */
+    private fun insertTableAtParagraph(
+        paragraph: XWPFParagraph,
+        node: Node,
+        schema: TemplateSchema?,
+        formValues: FormValues,
+        excelDocument: EditableTemplateDocument,
     ) {
         val raw = resolveTableContent(node, schema, formValues, excelDocument) ?: return
         val (headers, rows) = applyTableIndexColumn(raw.first, raw.second, node)
         try {
             val body = paragraph.part as? IBody ?: return
-            // 先换行，再在段落后插入表格
-            paragraph.createRun().addBreak()
             paragraph.ctp.newCursor().use { cursor ->
-                // 光标移到段落的下一兄弟元素前，insertNewTbl 会在此位置插入表格
-                if (!cursor.toNextSibling()) {
-                    // 无下一兄弟时（如文档末尾段落），移到段落结束位置后插入
-                    cursor.toEndToken()
-                }
                 val table = body.insertNewTbl(cursor)
                 setTableAlignmentCenter(table)
                 setTableWidthFull(table)
@@ -881,12 +921,13 @@ object WordExporter {
     /** 未配置 imageWidthCm 时图片默认宽度（厘米） */
     private const val DEFAULT_IMAGE_WIDTH_CM = 12.0
 
-    private fun addImageRun(paragraph: XWPFParagraph, imagePath: String, node: Node? = null) {
+    private fun addImageRun(paragraph: XWPFParagraph, imagePath: String, node: Node) {
         val imageFile = File(imagePath)
         if (!imageFile.exists()) return
+        runCatching { paragraph.alignment = ParagraphAlignment.CENTER }
         val bytes = imageFile.readBytes()
         val (w, h) = readImageSizeOrNull(bytes) ?: (800 to 600)
-        val widthCm = node?.imageWidthCm?.takeIf { it > 0 } ?: DEFAULT_IMAGE_WIDTH_CM
+        val widthCm = node.imageWidthCm?.takeIf { it > 0 } ?: DEFAULT_IMAGE_WIDTH_CM
         val widthEmu = widthCm * Units.EMU_PER_CENTIMETER
         val heightEmu = if (w > 0) widthEmu * h / w else widthEmu
         val minHeightEmu = 0.1 * Units.EMU_PER_CENTIMETER
