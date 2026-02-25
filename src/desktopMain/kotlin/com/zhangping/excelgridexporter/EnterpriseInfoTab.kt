@@ -332,7 +332,7 @@ private fun ConfigTable(
                             newRows[rowIndex] = newRow
                             onRowsChange(newRows)
                         },
-                        modifier = Modifier.weight(1f).height(48.dp),
+                        modifier = Modifier.weight(1f).height(52.dp),
                         singleLine = true,
                         placeholder = {
                             Text(
