@@ -8,6 +8,29 @@ object Strings {
     // ---------- App / 窗口 ----------
     const val appTitle = "ExcelGridExporter"
 
+    // ---------- 检查更新 ----------
+    const val btnCheckUpdate = "检查更新"
+    const val btnCheckingUpdate = "检查中…"
+    const val msgUpdateAlreadyLatest = "当前已是最新版本。"
+    fun msgUpdateNewVersion(version: String) = "发现新版本 v$version，可直接下载或打开发布页查看。"
+    fun msgUpdateError(msg: String) = "检查更新失败：$msg"
+    const val btnUpdateDownload = "直接下载"
+    const val btnUpdateDownloading = "下载中…"
+    const val btnUpdateOpenPage = "打开发布页"
+    fun msgUpdateDownloadSuccess(path: String) = "已保存到：\n$path"
+    fun msgUpdateDownloadFailure(err: String) = "下载失败：$err"
+    const val fileChooserSaveUpdate = "选择保存位置"
+    /** 下载进度文案，[total] 为 null 时只显示已下载大小 */
+    fun downloadProgressText(downloaded: Long, total: Long?): String {
+        val mb = 1024.0 * 1024.0
+        val dMb = downloaded / mb
+        return if (total != null && total > 0) {
+            val tMb = total / mb
+            val pct = (100.0 * downloaded / total).toInt()
+            "%.2f MB / %.2f MB (%d%%)".format(dMb, tMb, pct)
+        } else "%.2f MB".format(dMb)
+    }
+
     // ---------- 按钮 ----------
     const val btnImportExcel = "导入Excel"
     const val btnImporting = "导入中…"

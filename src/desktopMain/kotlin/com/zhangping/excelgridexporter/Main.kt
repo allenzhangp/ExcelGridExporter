@@ -33,7 +33,9 @@ import com.zhangping.excelgridexporter.data.TemplateSchema
 import com.zhangping.excelgridexporter.template.EditableTemplateDocument
 import com.zhangping.excelgridexporter.template.ExcelTemplateReader
 import com.zhangping.excelgridexporter.template.WordExporter
+import java.awt.Desktop
 import java.io.File
+import java.net.URI
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +78,18 @@ private fun App() {
     var nodesConfigPath by remember { mutableStateOf<String?>(UserPreferences.getLastNodesConfigPath()) }
     var wordTemplatePath by remember { mutableStateOf<String?>(null) }
     var isExportingWord by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf<Pair<Long, Long?>?>(null) } // (downloaded, total)
+    var updateResult by remember { mutableStateOf<UpdateChecker.Result?>(null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        when (val r = UpdateChecker.check()) {
+            is UpdateChecker.Result.NewVersion -> updateResult = r
+            is UpdateChecker.Result.AlreadyLatest, is UpdateChecker.Result.Error -> { /* 启动时仅在新版本时提示 */ }
+        }
+    }
 
     LaunchedEffect(nodesConfigPath) {
         nodesSchema = when {
@@ -127,11 +140,29 @@ private fun App() {
                     if (step < 3) Text(" → ", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text(
-                text = "v${Version.VERSION}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "v${Version.VERSION}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                )
+                TextButton(
+                    onClick = {
+                        isCheckingUpdate = true
+                        updateResult = null
+                        scope.launch {
+                            updateResult = UpdateChecker.check()
+                            isCheckingUpdate = false
+                        }
+                    },
+                    enabled = !isCheckingUpdate,
+                ) {
+                    Text(if (isCheckingUpdate) Strings.btnCheckingUpdate else Strings.btnCheckUpdate)
+                }
+            }
         }
         LinearProgressIndicator(progress = { currentStep / 3f }, modifier = Modifier.fillMaxWidth())
         HorizontalDivider()
@@ -279,6 +310,91 @@ private fun App() {
             text = { Text(dialogMessage.orEmpty()) },
         )
     }
+
+    updateResult?.let { r ->
+        when (r) {
+            is UpdateChecker.Result.NewVersion -> AlertDialog(
+                onDismissRequest = { if (!isDownloadingUpdate) updateResult = null },
+                title = { Text(Strings.dialogTitleHint) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(Strings.msgUpdateNewVersion(r.version))
+                        if (isDownloadingUpdate) {
+                            val (downloaded, total) = downloadProgress ?: (0L to null)
+                            val progress = when {
+                                total != null && total > 0 -> (downloaded.toFloat() / total).coerceIn(0f, 1f)
+                                else -> Float.NaN
+                            }
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (downloaded > 0 || total != null) {
+                                Text(
+                                    text = Strings.downloadProgressText(downloaded, total),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(
+                            onClick = {
+                                val downloadUrl = r.downloadUrl
+                                if (downloadUrl == null) {
+                                    runCatching { Desktop.getDesktop().browse(URI.create(r.releaseUrl)) }
+                                    updateResult = null
+                                    return@TextButton
+                                }
+                                val defaultName = UpdateChecker.fileNameFromUrl(downloadUrl)
+                                val dest = pickSaveFileForUpdate(defaultName) ?: return@TextButton
+                                isDownloadingUpdate = true
+                                downloadProgress = 0L to null
+                                scope.launch {
+                                    val result = UpdateChecker.downloadToFile(downloadUrl, dest) { d, t ->
+                                        scope.launch(Dispatchers.Main) { downloadProgress = d to t }
+                                    }
+                                    withContext(Dispatchers.Main) {
+                                        isDownloadingUpdate = false
+                                        downloadProgress = null
+                                        updateResult = null
+                                        dialogMessage = result.fold(
+                                            { Strings.msgUpdateDownloadSuccess(dest.absolutePath) },
+                                            { e: Throwable -> Strings.msgUpdateDownloadFailure(e.message ?: e.javaClass.simpleName) }
+                                        )
+                                    }
+                                }
+                            },
+                            enabled = !isDownloadingUpdate,
+                        ) { Text(if (isDownloadingUpdate) Strings.btnUpdateDownloading else Strings.btnUpdateDownload) }
+                        TextButton(
+                            onClick = {
+                                runCatching { Desktop.getDesktop().browse(URI.create(r.releaseUrl)) }
+                                updateResult = null
+                            },
+                            enabled = !isDownloadingUpdate,
+                        ) { Text(Strings.btnUpdateOpenPage) }
+                    }
+                },
+                dismissButton = { TextButton(onClick = { updateResult = null }, enabled = !isDownloadingUpdate) { Text(Strings.btnOk) } },
+            )
+            is UpdateChecker.Result.AlreadyLatest -> AlertDialog(
+                onDismissRequest = { updateResult = null },
+                confirmButton = { TextButton(onClick = { updateResult = null }) { Text(Strings.btnOk) } },
+                title = { Text(Strings.dialogTitleHint) },
+                text = { Text(Strings.msgUpdateAlreadyLatest) },
+            )
+            is UpdateChecker.Result.Error -> AlertDialog(
+                onDismissRequest = { updateResult = null },
+                confirmButton = { TextButton(onClick = { updateResult = null }) { Text(Strings.btnOk) } },
+                title = { Text(Strings.dialogTitleHint) },
+                text = { Text(Strings.msgUpdateError(r.message)) },
+            )
+        }
+    }
 }
 
 private fun pickInputXlsxFile(): File? {
@@ -318,6 +434,16 @@ private fun pickOutputDocxFile(defaultName: String): File? {
     val selected = chooser.selectedFile ?: return null
     return if (selected.name.endsWith(".docx", ignoreCase = true)) selected
     else File(selected.parentFile, selected.name + ".docx")
+}
+
+/** 选择新版本安装包保存位置，[defaultFileName] 为建议文件名（如从下载 URL 解析得到） */
+private fun pickSaveFileForUpdate(defaultFileName: String): File? {
+    val chooser = JFileChooser().apply {
+        dialogTitle = Strings.fileChooserSaveUpdate
+        selectedFile = File(defaultFileName)
+    }
+    if (chooser.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) return null
+    return chooser.selectedFile
 }
 
 private fun defaultWordName(): String =

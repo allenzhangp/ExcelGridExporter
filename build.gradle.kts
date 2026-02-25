@@ -9,7 +9,7 @@ plugins {
 }
 
 /** 应用版本号，唯一来源：打包与界面显示均使用此值 */
-val appVersion = "1.3.0"
+val appVersion = "2.0.0"
 
 kotlin {
     jvm("desktop") {
@@ -27,6 +27,7 @@ kotlin {
                 implementation(compose.materialIconsExtended)
                 implementation("org.apache.poi:poi-ooxml:5.5.1")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.8.1")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
                 implementation("org.jetbrains.skiko:skiko-awt")
             }
