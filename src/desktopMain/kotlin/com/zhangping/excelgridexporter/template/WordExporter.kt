@@ -19,6 +19,8 @@ import org.apache.poi.ss.usermodel.FormulaError
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.apache.poi.common.usermodel.PictureType
 import org.apache.poi.poifs.filesystem.FileMagic
+import org.apache.poi.ss.usermodel.Cell
+import org.apache.poi.ss.usermodel.FormulaEvaluator
 import org.apache.poi.util.Units
 import org.apache.poi.xwpf.usermodel.XWPFParagraph
 import org.apache.poi.xwpf.usermodel.XWPFTable
@@ -642,11 +644,7 @@ object WordExporter {
         }
     }
 
-    private fun readRangeValuesFromXlsx(
-        file: File,
-        sheetName: String,
-        rangeRef: String
-    ): List<String> {
+    private fun readRangeValuesFromXlsx(file: File, sheetName: String, rangeRef: String): List<String> {
         FileInputStream(file).use { input ->
             XSSFWorkbook(input).use { wb ->
                 val evaluator = wb.creationHelper.createFormulaEvaluator()
@@ -717,11 +715,7 @@ object WordExporter {
     /**
      * POI 读取单元格显示值：公式单元格优先取缓存计算结果，回退 evaluator。
      */
-    private fun formatPoiCellPreferCache(
-        cell: org.apache.poi.ss.usermodel.Cell,
-        formatter: DataFormatter,
-        evaluator: org.apache.poi.ss.usermodel.FormulaEvaluator,
-    ): String {
+    private fun formatPoiCellPreferCache(cell: Cell, formatter: DataFormatter, evaluator: FormulaEvaluator): String {
         if (cell.cellType == CellType.FORMULA) {
             val cached = runCatching { formatPoiFormulaCellFromCache(cell, formatter) }.getOrNull()
             if (!cached.isNullOrBlank()) return cached
@@ -729,10 +723,7 @@ object WordExporter {
         return runCatching { formatter.formatCellValue(cell, evaluator).orEmpty() }.getOrElse { "" }
     }
 
-    private fun formatPoiFormulaCellFromCache(
-        cell: org.apache.poi.ss.usermodel.Cell,
-        formatter: DataFormatter,
-    ): String {
+    private fun formatPoiFormulaCellFromCache(cell: Cell, formatter: DataFormatter): String {
         val style = cell.cellStyle
         return when (cell.cachedFormulaResultType) {
             CellType.NUMERIC -> formatter.formatRawCellContents(

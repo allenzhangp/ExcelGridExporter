@@ -30,7 +30,7 @@
       {"key": "equipmentName", "label": "设备名称", "type": "text"},
       {"key": "model", "label": "设备型号", "type": "text"},
       {"key": "quantity", "label": "数量", "type": "number"},
-      {"key": "power", "label": "功率", "type": "text"},
+      {"key": "power", "label": "功率kW", "type": "text"},
       {"key": "remark", "label": "备注", "type": "text"}
     ]
   }
