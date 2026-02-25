@@ -8,6 +8,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "2.2.20"
 }
 
+/** 应用版本号，唯一来源：打包与界面显示均使用此值 */
+val appVersion = "1.3.0"
+
 kotlin {
     jvm("desktop") {
         compilerOptions {
@@ -17,6 +20,7 @@ kotlin {
 
     sourceSets {
         val desktopMain by getting {
+            kotlin.srcDir(layout.buildDirectory.dir("generated/version"))
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(compose.material3)
@@ -46,11 +50,29 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe)
             packageName = "ExcelGridExporter"
-            packageVersion = "1.0.0"
+            packageVersion = appVersion
 
             // 初期先选择稳定优先，避免打包后缺少 JDK module 导致 ClassNotFoundException
             includeAllModules = true
         }
     }
 }
+
+val generateVersion by tasks.registering {
+    val outputDir = layout.buildDirectory.dir("generated/version/com/zhangping/excelgridexporter").get().asFile
+    val versionFile = outputDir.resolve("Version.kt")
+    outputs.file(versionFile)
+    doLast {
+        outputDir.mkdirs()
+        versionFile.writeText("""
+            |package com.zhangping.excelgridexporter
+            |
+            |/** 由 build.gradle.kts 根据 appVersion 生成，界面显示用。 */
+            |object Version {
+            |    const val VERSION = "$appVersion"
+            |}
+        """.trimMargin())
+    }
+}
+tasks.named("compileKotlinDesktop") { dependsOn(generateVersion) }
 

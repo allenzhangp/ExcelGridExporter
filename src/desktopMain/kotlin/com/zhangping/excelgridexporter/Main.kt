@@ -106,22 +106,32 @@ private fun App() {
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf(1, 2, 3).forEach { step ->
-                val selected = currentStep == step
-                Text(
-                    text = when (step) {
-                        1 -> Strings.wizardStep1Title
-                        2 -> Strings.wizardStep2Title
-                        else -> Strings.wizardStep3Title
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (step < 3) Text(" → ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                listOf(1, 2, 3).forEach { step ->
+                    val selected = currentStep == step
+                    Text(
+                        text = when (step) {
+                            1 -> Strings.wizardStep1Title
+                            2 -> Strings.wizardStep2Title
+                            else -> Strings.wizardStep3Title
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (step < 3) Text(" → ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
+            Text(
+                text = "v${Version.VERSION}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            )
         }
         LinearProgressIndicator(progress = { currentStep / 3f }, modifier = Modifier.fillMaxWidth())
         HorizontalDivider()
